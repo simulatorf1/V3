@@ -8,16 +8,8 @@ import { generarArticuloCierre } from '../../../../lib/articulos';
 
 export const dynamic = 'force-dynamic';
 
-async function autorizado() {
-  try {
-    return tokenValido();
-  } catch (e) {
-    return false;
-  }
-}
-
-export async function GET() {
-  if (!(await autorizado())) {
+export async function GET(request) {
+  if (!tokenValido(request)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
 
@@ -38,7 +30,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  if (!(await autorizado())) {
+  if (!tokenValido(request)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
 
