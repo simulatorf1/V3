@@ -20,30 +20,33 @@ function formatoPct(n) {
 
 const cardStyle = {
   padding: '12px',
-  background: '#111',
-  border: '1px solid #222',
+  background: '#1a1a1a',
+  border: '1px solid #2a2a2a',
   borderRadius: '6px'
 };
 const thStyle = {
   textAlign: 'left',
-  padding: '6px 8px',
-  borderBottom: '1px solid #333',
-  color: '#999',
+  padding: '8px 10px',
+  borderBottom: '1px solid #3a3a3a',
+  color: '#a0a0a0',
   fontWeight: 600,
   fontSize: '11px',
-  textTransform: 'uppercase'
+  textTransform: 'uppercase',
+  letterSpacing: '0.5px',
+  background: '#1a1a1a'
 };
 const tdStyle = {
-  padding: '6px 8px',
-  borderBottom: '1px solid #1a1a1a',
-  fontSize: '12px'
+  padding: '8px 10px',
+  borderBottom: '1px solid #2a2a2a',
+  fontSize: '13px',
+  color: '#f5f5f5'
 };
 const seccionTitle = {
   fontSize: '11px',
   fontWeight: 700,
   textTransform: 'uppercase',
   letterSpacing: '0.6px',
-  color: '#666',
+  color: '#a0a0a0',
   marginBottom: '8px'
 };
 
@@ -163,9 +166,9 @@ export default async function Home() {
     <div style={{ minHeight: '100vh', paddingBottom: '40px' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 16px' }}>
 
-        <header style={{ padding: '20px 0 14px', borderBottom: '1px solid #222' }}>
+        <header style={{ padding: '20px 0 14px', borderBottom: '1px solid #2a2a2a' }}>
           <h1 style={{ fontSize: '20px', fontWeight: 800, margin: 0, letterSpacing: '-0.02em', color: '#f5f5f5' }}>Equaty</h1>
-          <p style={{ color: '#666', fontSize: '11px', margin: '2px 0 0' }}>
+          <p style={{ color: '#707070', fontSize: '11px', margin: '2px 0 0' }}>
             Registro transparente de operaciones · No es recomendación de inversión
           </p>
         </header>
@@ -182,7 +185,7 @@ export default async function Home() {
           </div>
           {datos.senalesUltimoDia.length === 0 ? (
             <div style={cardStyle}>
-              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>
+              <p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>
                 No hay señales de compra en la última sesión.
               </p>
             </div>
@@ -192,15 +195,15 @@ export default async function Home() {
                 <Link
                   key={s.ticker + s.fecha}
                   href={`/analisis/${s.ticker.toLowerCase()}`}
-                  style={{ ...cardStyle, textDecoration: 'none', color: '#e5e5e5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}
+                  style={{ ...cardStyle, textDecoration: 'none', color: '#f5f5f5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}
                 >
                   <div>
                     <strong style={{ fontSize: '14px' }}>{s.nombre}</strong>
-                    <span style={{ fontSize: '11px', color: '#888', marginLeft: '8px' }}>{s.ticker}</span>
+                    <span style={{ fontSize: '11px', color: '#707070', marginLeft: '8px' }}>{s.ticker}</span>
                   </div>
-                  <div style={{ display: 'flex', gap: '14px', fontSize: '11px', color: '#aaa' }}>
-                    <span>SMI: <strong style={{ color: '#e5e5e5' }}>{s.smiAnterior?.toFixed(1)} → {s.smiActual?.toFixed(1)}</strong></span>
-                    <span>Entrada: <strong style={{ color: '#e5e5e5' }}>{formatoPrecio(s.precio)}</strong></span>
+                  <div style={{ display: 'flex', gap: '14px', fontSize: '11px', color: '#a0a0a0' }}>
+                    <span>SMI: <strong style={{ color: '#f5f5f5' }}>{s.smiAnterior?.toFixed(1)} → {s.smiActual?.toFixed(1)}</strong></span>
+                    <span>Entrada: <strong style={{ color: '#f5f5f5' }}>{formatoPrecio(s.precio)}</strong></span>
                   </div>
                 </Link>
               ))}
@@ -212,7 +215,7 @@ export default async function Home() {
           <div style={seccionTitle}>Nuestra cartera abierta ({datos.abiertas.length})</div>
           {datos.abiertas.length === 0 ? (
             <div style={cardStyle}>
-              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>Sin posiciones abiertas.</p>
+              <p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>Sin posiciones abiertas.</p>
             </div>
           ) : (
             <div style={{ ...cardStyle, overflowX: 'auto', padding: 0 }}>
@@ -231,10 +234,10 @@ export default async function Home() {
                   {datos.abiertas.map((op) => (
                     <tr key={op.id}>
                       <td style={tdStyle}>
-                        <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#e5e5e5', textDecoration: 'none', fontWeight: 600 }}>
+                        <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', textDecoration: 'none', fontWeight: 600 }}>
                           {datos.mapaEmpresas[op.ticker] || op.ticker}
                         </Link>
-                        <div style={{ fontSize: '10px', color: '#666' }}>{op.ticker}</div>
+                        <div style={{ fontSize: '10px', color: '#707070' }}>{op.ticker}</div>
                       </td>
                       <td style={tdStyle}>{op.fecha_entrada}</td>
                       <td style={tdStyle}>{formatoPrecio(op.precio_entrada)}</td>
@@ -255,7 +258,7 @@ export default async function Home() {
           <div style={seccionTitle}>En vigilancia · SMI cerca de -40</div>
           {datos.vigilancia.length === 0 ? (
             <div style={cardStyle}>
-              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>Sin empresas en vigilancia.</p>
+              <p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>Sin empresas en vigilancia.</p>
             </div>
           ) : (
             <div style={{ ...cardStyle, overflowX: 'auto', padding: 0 }}>
@@ -273,10 +276,10 @@ export default async function Home() {
                   {datos.vigilancia.map((v) => (
                     <tr key={v.ticker}>
                       <td style={tdStyle}>
-                        <Link href={`/analisis/${v.ticker.toLowerCase()}`} style={{ color: '#e5e5e5', textDecoration: 'none', fontWeight: 600 }}>
+                        <Link href={`/analisis/${v.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', textDecoration: 'none', fontWeight: 600 }}>
                           {v.nombre}
                         </Link>
-                        <div style={{ fontSize: '10px', color: '#666' }}>{v.ticker}</div>
+                        <div style={{ fontSize: '10px', color: '#707070' }}>{v.ticker}</div>
                       </td>
                       <td style={tdStyle}>{v.smiActual?.toFixed(2)}</td>
                       <td style={tdStyle}>{v.smiAnterior !== null ? v.smiAnterior.toFixed(2) : '—'}</td>
@@ -296,7 +299,7 @@ export default async function Home() {
           <div style={seccionTitle}>Últimas operaciones cerradas ({datos.cerradas.length})</div>
           {datos.cerradas.length === 0 ? (
             <div style={cardStyle}>
-              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>Sin operaciones cerradas todavía.</p>
+              <p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>Sin operaciones cerradas todavía.</p>
             </div>
           ) : (
             <div style={{ ...cardStyle, overflowX: 'auto', padding: 0 }}>
@@ -315,7 +318,7 @@ export default async function Home() {
                     <tr key={op.id}>
                       <td style={tdStyle}>
                         <strong>{datos.mapaEmpresas[op.ticker] || op.ticker}</strong>
-                        <div style={{ fontSize: '10px', color: '#666' }}>{op.ticker}</div>
+                        <div style={{ fontSize: '10px', color: '#707070' }}>{op.ticker}</div>
                       </td>
                       <td style={tdStyle}>{op.fecha_entrada} · {formatoPrecio(op.precio_entrada)}</td>
                       <td style={tdStyle}>{op.fecha_venta} · {formatoPrecio(op.precio_venta)}</td>
@@ -337,25 +340,25 @@ export default async function Home() {
           <div style={seccionTitle}>Resultados · {datos.resultadosMes.mes}</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
             <div style={cardStyle}>
-              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Cerradas</div>
-              <div style={{ fontSize: '20px', fontWeight: 800 }}>{datos.resultadosMes.cerradas}</div>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Cerradas</div>
+              <div style={{ fontSize: '20px', fontWeight: 800, color: '#f5f5f5' }}>{datos.resultadosMes.cerradas}</div>
             </div>
             <div style={cardStyle}>
-              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Ganadoras</div>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Ganadoras</div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: '#22c55e' }}>{datos.resultadosMes.ganadoras}</div>
             </div>
             <div style={cardStyle}>
-              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Perdedoras</div>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Perdedoras</div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: '#ef4444' }}>{datos.resultadosMes.perdedoras}</div>
             </div>
             <div style={cardStyle}>
-              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Beneficio neto</div>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Beneficio neto</div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: datos.resultadosMes.beneficioNeto >= 0 ? '#22c55e' : '#ef4444' }}>
                 {formatoPrecio(datos.resultadosMes.beneficioNeto)}
               </div>
             </div>
             <div style={cardStyle}>
-              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Rentabilidad</div>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Rentabilidad</div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: datos.resultadosMes.rentabilidad >= 0 ? '#22c55e' : '#ef4444' }}>
                 {formatoPct(datos.resultadosMes.rentabilidad)}
               </div>
@@ -367,7 +370,7 @@ export default async function Home() {
           <div style={seccionTitle}>Últimas publicaciones</div>
           {datos.articulos.length === 0 ? (
             <div style={cardStyle}>
-              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>Sin publicaciones todavía.</p>
+              <p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>Sin publicaciones todavía.</p>
             </div>
           ) : (
             <div style={{ display: 'grid', gap: '6px' }}>
@@ -375,10 +378,10 @@ export default async function Home() {
                 <Link
                   key={a.slug}
                   href={`/articulos/${a.slug}`}
-                  style={{ ...cardStyle, textDecoration: 'none', color: '#e5e5e5', fontSize: '13px' }}
+                  style={{ ...cardStyle, textDecoration: 'none', color: '#f5f5f5', fontSize: '13px' }}
                 >
                   <strong style={{ fontWeight: 600 }}>{a.titulo}</strong>
-                  <div style={{ fontSize: '11px', color: '#666', marginTop: '2px' }}>
+                  <div style={{ fontSize: '11px', color: '#707070', marginTop: '2px' }}>
                     {a.ticker} · {a.tipo} · {a.publicado_at?.slice(0, 10)}
                   </div>
                 </Link>
@@ -388,10 +391,10 @@ export default async function Home() {
         </section>
 
         <section style={{ marginTop: '24px', display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '12px' }}>
-          <Link href="/metodologia" style={{ color: '#888', textDecoration: 'none' }}>Metodología</Link>
-          <Link href="/posiciones" style={{ color: '#888', textDecoration: 'none' }}>Histórico</Link>
-          <Link href="/favoritos" style={{ color: '#888', textDecoration: 'none' }}>Favoritos</Link>
-          <Link href="/aviso-legal" style={{ color: '#888', textDecoration: 'none' }}>Aviso legal</Link>
+          <Link href="/metodologia" style={{ color: '#a0a0a0', textDecoration: 'none' }}>Metodología</Link>
+          <Link href="/posiciones" style={{ color: '#a0a0a0', textDecoration: 'none' }}>Histórico</Link>
+          <Link href="/favoritos" style={{ color: '#a0a0a0', textDecoration: 'none' }}>Favoritos</Link>
+          <Link href="/aviso-legal" style={{ color: '#a0a0a0', textDecoration: 'none' }}>Aviso legal</Link>
         </section>
 
       </div>
