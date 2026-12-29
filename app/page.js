@@ -179,6 +179,10 @@ export default async function Home() {
           </Suspense>
         </div>
 
+        <div style={{ marginTop: '12px', padding: '10px 14px', background: '#1a1a1a', border: '1px solid #3a3a3a', borderRadius: '6px', fontSize: '11px', color: '#a0a0a0', lineHeight: 1.5 }}>
+          <strong style={{ color: '#f5f5f5' }}>Cartera modelo privada.</strong> Esta web documenta las operaciones de una estrategia propia. No es una recomendación de inversión, no operamos con dinero de terceros y no estamos supervisados por la CNMV. La evolución pasada no garantiza resultados futuros.
+        </div>
+
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>
             Señales de compra {datos.fechaUltima ? `· ${datos.fechaUltima}` : ''}
