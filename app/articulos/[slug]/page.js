@@ -1,7 +1,7 @@
 // app/articulos/[slug]/page.js
 
 import Link from 'next/link';
-import { supabaseAdmin } from '../../../../lib/supabaseAdmin';
+import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
 export const revalidate = 600;
 
@@ -17,7 +17,6 @@ function fechaMadrid(fecha) {
   });
 }
 
-// Renderiza un contenido markdown muy básico: encabezados, listas, párrafos, negritas, citas.
 function renderContenido(texto) {
   if (!texto) return null;
   const lineas = texto.split('\n');
