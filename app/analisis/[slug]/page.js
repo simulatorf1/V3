@@ -8,7 +8,7 @@ import WatchlistZona from '../../../components/WatchlistZona';
 import RegistrarVisita from '../../../components/RegistrarVisita';
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
-export const revalidate = 600;
+export const revalidate = 3600;
 export const maxDuration = 60;
 
 const BASE_URL = 'https://equaty.es';
