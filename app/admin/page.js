@@ -25,8 +25,14 @@ export default function AdminPage() {
   const [vender, setVender] = useState(null);
   const [fechaVenta, setFechaVenta] = useState('');
   const [precioVenta, setPrecioVenta] = useState('');
-  const [comisionVenta, setComisionVenta] = useState('5');
+  const [comisionVenta, setComisionVenta] = useState('6');
   const [enviando, setEnviando] = useState(false);
+
+  // Backfill
+  const [backfillDesde, setBackfillDesde] = useState('2026-12-01');
+  const [backfillHasta, setBackfillHasta] = useState('2026-12-31');
+  const [backfillEstado, setBackfillEstado] = useState(null);
+  const [backfillEjecutando, setBackfillEjecutando] = useState(false);
 
   async function cargar() {
     setCargando(true);
@@ -56,7 +62,7 @@ export default function AdminPage() {
     setVender(op);
     setFechaVenta(new Date().toISOString().slice(0, 10));
     setPrecioVenta('');
-    setComisionVenta(String(op.comision_compra ?? 5));
+    setComisionVenta(String(op.comision_compra ?? 6));
   }
 
   async function confirmarVenta() {
@@ -85,6 +91,59 @@ export default function AdminPage() {
     }
   }
 
+  async function ejecutarBackfill() {
+    setBackfillEjecutando(true);
+    setBackfillEstado({ actual: 0, total: 9, mensaje: 'Iniciando…', resultados: [] });
+    try {
+      let offset = 0;
+      let totalSenales = 0;
+      let totalOperaciones = 0;
+      let totalArticulos = 0;
+      let totalErrores = 0;
+
+      for (offset = 0; offset < 90; offset += 10) {
+        setBackfillEstado((prev) => ({ ...prev, actual: offset / 10 + 1, mensaje: `Procesando offset=${offset}…` }));
+        const r = await fetch(`/api/admin/backfill?desde=${backfillDesde}&hasta=${backfillHasta}&limit=10&offset=${offset}`, {
+          credentials: 'include'
+        });
+        if (!r.ok) {
+          const txt = await r.text();
+          setBackfillEstado((prev) => ({ ...prev, mensaje: `Error HTTP ${r.status}: ${txt.slice(0, 200)}` }));
+          totalErrores++;
+          break;
+        }
+        const j = await r.json();
+        totalSenales += j.totalSenales || 0;
+        totalOperaciones += j.totalOperaciones || 0;
+        totalArticulos += j.totalArticulos || 0;
+        totalErrores += (j.resultados || []).filter((x) => !x.ok).length;
+
+        setBackfillEstado((prev) => ({
+          ...prev,
+          actual: offset / 10 + 1,
+          mensaje: `offset=${offset}: ${j.totalSenales} señales, ${j.totalOperaciones} ops, ${j.totalArticulos} arts`,
+          totalSenales,
+          totalOperaciones,
+          totalArticulos,
+          totalErrores
+        }));
+
+        await new Promise((res) => setTimeout(res, 2000));
+      }
+
+      setBackfillEstado((prev) => ({
+        ...prev,
+        mensaje: `Terminado. ${totalSenales} señales, ${totalOperaciones} operaciones, ${totalArticulos} artículos, ${totalErrores} errores.`,
+        completado: true
+      }));
+      await cargar();
+    } catch (e) {
+      setBackfillEstado((prev) => ({ ...prev, mensaje: 'Error: ' + e.message }));
+    } finally {
+      setBackfillEjecutando(false);
+    }
+  }
+
   const styleTabla = { width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: '#1a1a1a' };
   const styleTh = { textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #3a3a3a', color: '#a0a0a0', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', background: '#1a1a1a' };
   const styleTd = { padding: '8px 10px', borderBottom: '1px solid #2a2a2a', color: '#f5f5f5', fontSize: '13px' };
@@ -104,6 +163,38 @@ export default function AdminPage() {
             {error}
           </div>
         )}
+
+        {/* Backfill */}
+        <div style={{ marginBottom: '32px', padding: '16px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
+          <h2 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 12px' }}>Backfill (relleno histórico)</h2>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '12px' }}>
+            <label style={{ fontSize: '12px', color: '#a0a0a0' }}>
+              Desde
+              <input type="date" value={backfillDesde} onChange={(e) => setBackfillDesde(e.target.value)} style={{ marginLeft: '6px', padding: '6px', background: '#0a0a0a', border: '1px solid #3a3a3a', borderRadius: '4px', color: '#f5f5f5' }} />
+            </label>
+            <label style={{ fontSize: '12px', color: '#a0a0a0' }}>
+              Hasta
+              <input type="date" value={backfillHasta} onChange={(e) => setBackfillHasta(e.target.value)} style={{ marginLeft: '6px', padding: '6px', background: '#0a0a0a', border: '1px solid #3a3a3a', borderRadius: '4px', color: '#f5f5f5' }} />
+            </label>
+            <button
+              onClick={ejecutarBackfill}
+              disabled={backfillEjecutando}
+              style={{ padding: '8px 16px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: backfillEjecutando ? 'wait' : 'pointer', opacity: backfillEjecutando ? 0.6 : 1 }}
+            >
+              {backfillEjecutando ? 'Ejecutando…' : 'Ejecutar backfill'}
+            </button>
+          </div>
+          {backfillEstado && (
+            <div style={{ fontSize: '12px', color: '#a0a0a0', background: '#0a0a0a', padding: '10px 12px', borderRadius: '4px', border: '1px solid #2a2a2a' }}>
+              <div>{backfillEstado.mensaje}</div>
+              {backfillEstado.completado && (
+                <div style={{ marginTop: '6px', color: '#22c55e' }}>
+                  Completado. Totales: {backfillEstado.totalSenales} señales, {backfillEstado.totalOperaciones} operaciones, {backfillEstado.totalArticulos} artículos, {backfillEstado.totalErrores} errores.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         <h2 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 12px' }}>Posiciones abiertas ({abiertas.length})</h2>
         {cargando ? (
