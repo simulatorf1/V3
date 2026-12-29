@@ -1,81 +1,105 @@
+// app/metodologia/page.js
+
+import Link from 'next/link';
+
 export const metadata = {
-  title: 'Metodología — V3',
-  description: 'Cómo elaboramos los informes estadísticos de V3.'
+  title: 'Metodología · Equaty',
+  description: 'Explicación de la estrategia EL 3%: regla del SMI, condiciones de entrada, venta automática al 3% neto y gestión de comisiones.'
 };
 
-export default function Metodologia() {
+export default function MetodologiaPage() {
   return (
-    <main className="v3-container" style={{ maxWidth: '820px' }}>
-      <h1>Metodología</h1>
-
-      <p>
-        En V3 preparamos informes estadísticos sobre empresas cotizadas a partir de series
-        históricas de mercado. El equipo combina fuentes públicas de datos con un proceso propio
-        de análisis cuantitativo para ofrecer una lectura objetiva de la situación de cada valor.
+    <div style={{ maxWidth: '760px', margin: '0 auto', padding: '24px 16px 60px' }}>
+      <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 8px', color: '#f5f5f5' }}>
+        Metodología de EL 3%
+      </h1>
+      <p style={{ color: '#a0a0a0', fontSize: '13px', margin: '0 0 24px' }}>
+        Explicación de la estrategia que sigue esta plataforma.
       </p>
 
-      <h2>Fuentes de datos</h2>
-      <ul>
-        <li>Precios históricos OHLCV: Yahoo Finance (API pública).</li>
-        <li>Noticias: agregadores públicos (Yahoo Finance News).</li>
-        <li>Referencias sectoriales: ETFs cotizados en mercados de EE. UU.</li>
-      </ul>
+      <article style={{ color: '#ccc', fontSize: '14px', lineHeight: 1.7 }}>
+        <h2 style={{ fontSize: '18px', color: '#f5f5f5', marginTop: '24px' }}>Qué es EL 3%</h2>
+        <p>
+          EL 3% es una estrategia de trading sistemático que opera sobre empresas cotizadas en el mercado español. El objetivo de cada operación es alcanzar una rentabilidad neta mínima del 3% sobre el capital comprometido, después de comisiones.
+        </p>
+        <p>
+          La plataforma documenta de forma transparente cada señal, cada entrada y cada salida. No se publican recomendaciones de inversión ni se ejecutan órdenes reales: es una cartera modelo que registra automáticamente las operaciones según las reglas de la estrategia.
+        </p>
 
-      <h2>Periodicidad de actualización</h2>
-      <ul>
-        <li>Los informes se actualizan bajo demanda y se mantienen en caché durante 60 minutos.</li>
-        <li>Los datos de mercado corresponden al cierre de la sesión más reciente disponible.</li>
-      </ul>
+        <h2 style={{ fontSize: '18px', color: '#f5f5f5', marginTop: '24px' }}>El indicador SMI</h2>
+        <p>
+          El indicador utilizado es el <strong>SMI (Stochastic Momentum Index)</strong>, un oscilador técnico desarrollado por William Blau. Mide la distancia del precio de cierre al punto medio de su rango reciente y la suaviza con medias móviles exponenciales.
+        </p>
+        <p>
+          Parámetros utilizados:
+        </p>
+        <ul>
+          <li><strong>Ventana de máximos y mínimos:</strong> 10 periodos.</li>
+          <li><strong>Suavizado de las distancias:</strong> EMA de 3 periodos.</li>
+          <li><strong>Suavizado final del SMI:</strong> media móvil simple de 5 periodos.</li>
+        </ul>
+        <p>
+          El SMI se normaliza entre -100 y +100. Los valores cercanos a -100 indican sobreventa extrema; los cercanos a +100, sobrecompra extrema.
+        </p>
 
-      <h2>Indicador propio</h2>
-      <p>
-        El equipo utiliza un indicador propio que mide la posición del precio de cierre respecto
-        al rango de las últimas sesiones, normalizado en una escala de -100 a +100. El método
-        concreto de cálculo es interno y no se publica.
-      </p>
-      <p>
-        Zonas: <strong>zona alta</strong> (por encima de +40), <strong>zona intermedia</strong>{' '}
-        (entre -40 y +40) y <strong>zona baja</strong> (por debajo de -40).
-      </p>
+        <h2 style={{ fontSize: '18px', color: '#f5f5f5', marginTop: '24px' }}>Condición de entrada</h2>
+        <p>
+          Se registra una entrada cuando se cumplen las tres condiciones siguientes sobre datos diarios cerrados:
+        </p>
+        <ol>
+          <li>El SMI de la vela anterior estaba <strong>por debajo de -40</strong> (sobreventa extrema).</li>
+          <li>El SMI actual <strong>gira al alza</strong> (es mayor que el anterior).</li>
+          <li>El SMI previo al anterior venía bajando o plano (confirma un giro real).</li>
+        </ol>
+        <p>
+          El precio de entrada registrado es el <strong>cierre de la vela que confirma la señal</strong>. No se utiliza un precio anterior al cierre: la señal se evalúa con datos cerrados y se registra al precio de cierre de esa sesión.
+        </p>
 
-      <h2>Definición de señales</h2>
-      <p>
-        Se registra una <strong>señal de compra</strong> cuando el indicador gira de bajista a
-        alcista estando por debajo de +40. Se registra una <strong>señal de venta</strong> cuando
-        el indicador gira de alcista a bajista. La ejecución se realiza al cierre de la sesión
-        anterior a la confirmación.
-      </p>
+        <h2 style={{ fontSize: '18px', color: '#f5f5f5', marginTop: '24px' }}>Capital y comisiones</h2>
+        <ul>
+          <li><strong>Capital por operación:</strong> 10.000 €.</li>
+          <li><strong>Acciones:</strong> las que caben en el capital (redondeo hacia abajo, sin fracciones).</li>
+          <li><strong>Comisión de compra:</strong> 5 €.</li>
+          <li><strong>Comisión de venta:</strong> 5 €.</li>
+        </ul>
 
-      <h2>Estadística histórica</h2>
-      <p>
-        El porcentaje de acierto se calcula sobre los ciclos cerrados del histórico de movimientos
-        estadísticos: una compra se cierra con la siguiente venta registrada; una venta se cierra
-        con la siguiente compra registrada. Si el último movimiento no ha sido seguido por uno
-        contrario, se evalúa hasta el precio actual.
-      </p>
-      <p>
-        Si el tamaño de muestra es inferior a 10 observaciones, se añade el aviso{' '}
-        <em>"Muestra limitada. Interpretar con cautela."</em>
-      </p>
+        <h2 style={{ fontSize: '18px', color: '#f5f5f5', marginTop: '24px' }}>Condición de salida</h2>
+        <p>
+          La operación se cierra automáticamente cuando el precio alcanza el nivel que produce una <strong>rentabilidad neta del 3%</strong> después de comisiones. El precio de venta se calcula para que el resultado neto sea exactamente el 3% sobre el capital comprometido.
+        </p>
+        <p>
+          El sistema calcula este precio de venta a partir del precio de entrada, las acciones y las comisiones:
+        </p>
+        <p>
+          <code style={{ background: '#1a1a1a', padding: '2px 6px', borderRadius: '3px', color: '#f5f5f5' }}>
+            P_venta = (0.03 × (acciones × P_entrada + com_compra) + acciones × P_entrada + com_compra + com_venta) / acciones
+          </code>
+        </p>
+        <p>
+          Cuando el precio máximo de una vela alcanza ese nivel, la operación se cierra a ese precio en la fecha de esa vela.
+        </p>
 
-      <h2>Limitaciones estadísticas</h2>
-      <ul>
-        <li>El histórico analizado abarca 1 año de sesiones diarias.</li>
-        <li>Los resultados describen comportamiento pasado y no predicen el futuro.</li>
-        <li>Las señales no representan operaciones reales.</li>
-      </ul>
+        <h2 style={{ fontSize: '18px', color: '#f5f5f5', marginTop: '24px' }}>Actualización</h2>
+        <p>
+          La plataforma se actualiza automáticamente cada día. Un proceso recorre todas las empresas registradas, descarga las velas diarias cerradas, calcula el SMI y detecta las señales que cumplan la condición de entrada. También comprueba si las operaciones abiertas alcanzan el objetivo del 3% y las cierra en ese caso.
+        </p>
+        <p>
+          Los datos mostrados en la web son el resultado de ese proceso. No se recalculan al visitar las páginas.
+        </p>
 
-      <h2>Glosario</h2>
-      <ul>
-        <li><strong>Zona alta / intermedia / baja:</strong> rangos del indicador propio.</li>
-        <li><strong>Percentil:</strong> posición del valor actual dentro del rango de 60 sesiones.</li>
-        <li><strong>Ciclo:</strong> intervalo entre una señal y la siguiente de tipo contrario.</li>
-      </ul>
+        <h2 style={{ fontSize: '18px', color: '#f5f5f5', marginTop: '24px' }}>Aviso</h2>
+        <p>
+          Esta plataforma es una cartera modelo con fines informativos y de transparencia. No constituye asesoramiento financiero ni recomendación de inversión. La evolución pasada no garantiza resultados futuros.
+        </p>
+      </article>
 
-      <p className="v3-aviso-mute" style={{ marginTop: '40px' }}>
-        La ficha metodológica describe cómo se generan los informes. No constituye asesoramiento
-        financiero ni recomendación de inversión.
-      </p>
-    </main>
+      <div style={{ marginTop: '32px', padding: '16px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
+        <p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>
+          <Link href="/" style={{ color: '#a0a0a0' }}>← Volver a la portada</Link>
+          {' · '}
+          <Link href="/posiciones" style={{ color: '#a0a0a0' }}>Ver histórico</Link>
+        </p>
+      </div>
+    </div>
   );
 }
