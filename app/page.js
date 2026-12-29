@@ -1,5 +1,6 @@
 // app/page.js
 
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import Buscador from '../components/Buscador';
@@ -84,16 +85,13 @@ async function cargarDatos() {
   for (const e of empresasRes.data || []) mapaEmpresas[e.ticker] = e.nombre;
 
   const todasSenales = senalesRes.data || [];
-  const hoy = new Date().toISOString().slice(0, 10);
 
-  // Señales de hoy: todas las de la fecha más reciente (último día con datos)
   const fechas = [...new Set(todasSenales.map((s) => s.fecha))].sort().reverse();
   const fechaUltima = fechas[0] || null;
   const senalesUltimoDia = fechaUltima
     ? todasSenales.filter((s) => s.fecha === fechaUltima)
     : [];
 
-  // Vigilancia: empresas con SMI por debajo de -30 sin señal reciente
   const tickersConSenalReciente = new Set(
     todasSenales.slice(0, 50).map((s) => s.ticker)
   );
@@ -123,9 +121,8 @@ async function cargarDatos() {
       };
     });
 
-  // Resultados del mes actual
   const cerradas = cerradasRes.data || [];
-  const mesActual = new Date().toISOString().slice(0, 7); // YYYY-MM
+  const mesActual = new Date().toISOString().slice(0, 7);
   const cerradasMes = cerradas.filter((op) => (op.fecha_venta || '').startsWith(mesActual));
   const ganadorasMes = cerradasMes.filter((op) => Number(op.resultado_neto) > 0).length;
   const perdedorasMes = cerradasMes.filter((op) => Number(op.resultado_neto) < 0).length;
@@ -174,10 +171,11 @@ export default async function Home() {
         </header>
 
         <div style={{ marginTop: '16px' }}>
-          <Buscador dark />
+          <Suspense fallback={<div style={{ height: '44px' }} />}>
+            <Buscador dark />
+          </Suspense>
         </div>
 
-        {/* Señales de compra de hoy */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>
             Señales de compra {datos.fechaUltima ? `· ${datos.fechaUltima}` : ''}
@@ -210,7 +208,6 @@ export default async function Home() {
           )}
         </section>
 
-        {/* Cartera abierta */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Nuestra cartera abierta ({datos.abiertas.length})</div>
           {datos.abiertas.length === 0 ? (
@@ -254,7 +251,6 @@ export default async function Home() {
           )}
         </section>
 
-        {/* En vigilancia */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>En vigilancia · SMI cerca de -40</div>
           {datos.vigilancia.length === 0 ? (
@@ -296,7 +292,6 @@ export default async function Home() {
           )}
         </section>
 
-        {/* Últimas operaciones cerradas */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Últimas operaciones cerradas ({datos.cerradas.length})</div>
           {datos.cerradas.length === 0 ? (
@@ -338,7 +333,6 @@ export default async function Home() {
           )}
         </section>
 
-        {/* Resultados del mes */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Resultados · {datos.resultadosMes.mes}</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
@@ -369,7 +363,6 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Últimos artículos */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Últimas publicaciones</div>
           {datos.articulos.length === 0 ? (
@@ -394,7 +387,6 @@ export default async function Home() {
           )}
         </section>
 
-        {/* Enlaces */}
         <section style={{ marginTop: '24px', display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '12px' }}>
           <Link href="/metodologia" style={{ color: '#888', textDecoration: 'none' }}>Metodología</Link>
           <Link href="/posiciones" style={{ color: '#888', textDecoration: 'none' }}>Histórico</Link>
