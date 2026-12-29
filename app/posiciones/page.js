@@ -38,7 +38,10 @@ export default async function PosicionesPage() {
   const mapaEmpresas = {};
   for (const e of empresas || []) mapaEmpresas[e.ticker] = e.nombre;
 
-  // Agrupar cerradas por mes
+  const mesActual = new Date().toISOString().slice(0, 7);
+  const abiertasMesActual = (abiertas || []).filter((op) => (op.fecha_entrada || '').startsWith(mesActual));
+  const abiertasMesesAnteriores = (abiertas || []).filter((op) => !(op.fecha_entrada || '').startsWith(mesActual));
+
   const porMes = {};
   for (const op of cerradas || []) {
     if (!op.fecha_venta) continue;
@@ -46,7 +49,6 @@ export default async function PosicionesPage() {
     if (!porMes[mes]) porMes[mes] = [];
     porMes[mes].push(op);
   }
-
   const meses = Object.keys(porMes).sort().reverse();
 
   function resumenMes(ops) {
@@ -58,7 +60,6 @@ export default async function PosicionesPage() {
     return { cerradas: ops.length, ganadoras, perdedoras, beneficioNeto, rentabilidad };
   }
 
-  // Totales históricos
   const totalCerradas = (cerradas || []).length;
   const totalGanadoras = (cerradas || []).filter((o) => Number(o.resultado_neto) > 0).length;
   const totalBeneficio = (cerradas || []).reduce((a, o) => a + Number(o.resultado_neto || 0), 0);
@@ -73,7 +74,6 @@ export default async function PosicionesPage() {
         Registro completo de las operaciones de la estrategia EL 3%.
       </p>
 
-      {/* Totales históricos */}
       <section style={{ marginBottom: '32px' }}>
         <div style={seccionTitle}>Totales históricos</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
@@ -96,10 +96,9 @@ export default async function PosicionesPage() {
         </div>
       </section>
 
-      {/* Operaciones abiertas */}
-      {abiertas && abiertas.length > 0 && (
+      {abiertasMesesAnteriores.length > 0 && (
         <section style={{ marginBottom: '32px' }}>
-          <div style={seccionTitle}>Operaciones abiertas ({abiertas.length})</div>
+          <div style={seccionTitle}>Operaciones abiertas de meses anteriores ({abiertasMesesAnteriores.length})</div>
           <div style={{ ...cardStyle, padding: 0, overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
@@ -113,7 +112,7 @@ export default async function PosicionesPage() {
                 </tr>
               </thead>
               <tbody>
-                {abiertas.map((op) => (
+                {abiertasMesesAnteriores.map((op) => (
                   <tr key={op.id}>
                     <td style={tdStyle}>
                       <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', fontWeight: 600 }}>
@@ -136,7 +135,45 @@ export default async function PosicionesPage() {
         </section>
       )}
 
-      {/* Por meses */}
+      {abiertasMesActual.length > 0 && (
+        <section style={{ marginBottom: '32px' }}>
+          <div style={seccionTitle}>Operaciones abiertas del mes ({abiertasMesActual.length})</div>
+          <div style={{ ...cardStyle, padding: 0, overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Empresa</th>
+                  <th style={thStyle}>Entrada</th>
+                  <th style={thStyle}>Precio</th>
+                  <th style={thStyle}>Acciones</th>
+                  <th style={thStyle}>Máximo</th>
+                  <th style={thStyle}>Rent. máx.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {abiertasMesActual.map((op) => (
+                  <tr key={op.id}>
+                    <td style={tdStyle}>
+                      <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', fontWeight: 600 }}>
+                        {mapaEmpresas[op.ticker] || op.ticker}
+                      </Link>
+                      <div style={{ fontSize: '10px', color: '#707070' }}>{op.ticker}</div>
+                    </td>
+                    <td style={tdStyle}>{op.fecha_entrada}</td>
+                    <td style={tdStyle}>{formatoPrecio(op.precio_entrada)}</td>
+                    <td style={tdStyle}>{op.acciones}</td>
+                    <td style={tdStyle}>{formatoPrecio(op.maximo_alcanzado)}</td>
+                    <td style={{ ...tdStyle, color: Number(op.maximo_rentabilidad) >= 0 ? '#22c55e' : '#ef4444' }}>
+                      {formatoPct(op.maximo_rentabilidad)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {meses.map((mes) => {
         const ops = porMes[mes];
         const r = resumenMes(ops);
@@ -174,26 +211,46 @@ export default async function PosicionesPage() {
                     <th style={thStyle}>Venta</th>
                     <th style={thStyle}>Resultado</th>
                     <th style={thStyle}>Rent. neta</th>
+                    <th style={thStyle}>Máx. posterior</th>
+                    <th style={thStyle}>Rent. máx. post.</th>
+                    <th style={thStyle}>Diferencia</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {ops.map((op) => (
-                    <tr key={op.id}>
-                      <td style={tdStyle}>
-                        <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', fontWeight: 600 }}>
-                          {mapaEmpresas[op.ticker] || op.ticker}
-                        </Link>
-                        <div style={{ fontSize: '10px', color: '#707070' }}>{op.ticker}</div>
-                      </td>
-                      <td style={tdStyle}>{op.fecha_entrada} · {formatoPrecio(op.precio_entrada)}</td>
-                      <td style={tdStyle}>{op.fecha_venta} · {formatoPrecio(op.precio_venta)}</td>
-                      <td style={{ ...tdStyle, color: Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(op.resultado_neto)}</td>
-                      <td style={{ ...tdStyle, color: Number(op.rentabilidad_neta) >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPct(op.rentabilidad_neta)}</td>
-                    </tr>
-                  ))}
+                  {ops.map((op) => {
+                    const maxPost = Number(op.maximo_posterior) || null;
+                    const rentMaxPost = Number(op.rentabilidad_max_posterior) || null;
+                    const dif = maxPost && op.precio_venta
+                      ? ((maxPost - Number(op.precio_venta)) / Number(op.precio_venta)) * 100
+                      : null;
+                    return (
+                      <tr key={op.id}>
+                        <td style={tdStyle}>
+                          <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', fontWeight: 600 }}>
+                            {mapaEmpresas[op.ticker] || op.ticker}
+                          </Link>
+                          <div style={{ fontSize: '10px', color: '#707070' }}>{op.ticker}</div>
+                        </td>
+                        <td style={tdStyle}>{op.fecha_entrada} · {formatoPrecio(op.precio_entrada)}</td>
+                        <td style={tdStyle}>{op.fecha_venta} · {formatoPrecio(op.precio_venta)}</td>
+                        <td style={{ ...tdStyle, color: Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(op.resultado_neto)}</td>
+                        <td style={{ ...tdStyle, color: Number(op.rentabilidad_neta) >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPct(op.rentabilidad_neta)}</td>
+                        <td style={tdStyle}>{maxPost ? formatoPrecio(maxPost) : '—'}</td>
+                        <td style={{ ...tdStyle, color: rentMaxPost !== null ? (rentMaxPost >= 0 ? '#22c55e' : '#ef4444') : '#707070' }}>
+                          {rentMaxPost !== null ? formatoPct(rentMaxPost) : '—'}
+                        </td>
+                        <td style={{ ...tdStyle, color: dif !== null ? (dif > 0 ? '#eab308' : '#707070') : '#707070' }}>
+                          {dif !== null ? `${dif > 0 ? '+' : ''}${dif.toFixed(2)}%` : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
+            <p style={{ fontSize: '11px', color: '#707070', marginTop: '8px', lineHeight: 1.5 }}>
+              El «máx. posterior» muestra hasta dónde subió la acción después de vender al 3%. Es un dato retrospectivo: refleja lo que habríamos ganado si hubiéramos aguantado, pero no representa un precio que pudiéramos haber anticipado. Lo mostramos para ser transparentes: a veces la estrategia se deja dinero en la mesa.
+            </p>
           </section>
         );
       })}
