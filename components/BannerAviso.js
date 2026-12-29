@@ -30,10 +30,10 @@ export default function BannerAviso() {
         right: '16px',
         maxWidth: '640px',
         margin: '0 auto',
-        background: '#ffffff',
-        border: '1px solid #e5e7eb',
+        background: '#1a1a1a',
+        border: '1px solid #2a2a2a',
         borderRadius: '10px',
-        boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+        boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
         padding: '16px 18px',
         zIndex: 9999,
         display: 'flex',
@@ -42,12 +42,12 @@ export default function BannerAviso() {
         flexWrap: 'wrap',
         fontSize: '13.5px',
         lineHeight: 1.5,
-        color: '#111'
+        color: '#f5f5f5'
       }}
     >
       <div style={{ flex: 1, minWidth: '220px' }}>
         Esta web utiliza cookies. Más información en{' '}
-        <Link href="/cookies" style={{ color: '#2563eb', fontWeight: 600 }}>
+        <Link href="/cookies" style={{ color: '#60a5fa', fontWeight: 600 }}>
           Política de cookies
         </Link>
         .
@@ -57,9 +57,9 @@ export default function BannerAviso() {
           href="/cookies"
           style={{
             padding: '8px 14px',
-            background: '#fff',
-            color: '#111',
-            border: '1px solid #ccc',
+            background: '#0a0a0a',
+            color: '#f5f5f5',
+            border: '1px solid #3a3a3a',
             borderRadius: '6px',
             textDecoration: 'none',
             fontSize: '13px',
