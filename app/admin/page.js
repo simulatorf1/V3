@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 function formatoPrecio(n) {
@@ -16,6 +17,7 @@ function formatoPct(n) {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
   const [abiertas, setAbiertas] = useState([]);
   const [cerradas, setCerradas] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -31,9 +33,11 @@ export default function AdminPage() {
     setError(null);
     try {
       const res = await fetch('/api/admin/operaciones', { cache: 'no-store' });
-      if (!res.ok) {
-        throw new Error('HTTP ' + res.status);
+      if (res.status === 401) {
+        router.replace('/admin/login');
+        return;
       }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       setAbiertas(data.abiertas || []);
       setCerradas(data.cerradas || []);
@@ -92,7 +96,9 @@ export default function AdminPage() {
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
           <h1 style={{ fontSize: '20px', fontWeight: 800, margin: 0 }}>Administración · EL 3%</h1>
-          <Link href="/" style={{ color: '#888', fontSize: '12px', textDecoration: 'none' }}>← Volver</Link>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+            <Link href="/" style={{ color: '#888', fontSize: '12px', textDecoration: 'none' }}>← Volver</Link>
+          </div>
         </div>
 
         {error && (
