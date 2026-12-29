@@ -56,14 +56,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="es" className={inter.className}>
-      <body
-        style={{
-          margin: 0,
-          padding: 0,
-          color: '#111',
-          background: '#fff'
-        }}
-      >
+      <body>
         <RegistrarVisitaGlobal />
         <Cabecera />
         <div style={{ minHeight: '60vh' }}>{children}</div>
