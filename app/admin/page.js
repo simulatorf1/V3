@@ -85,20 +85,18 @@ export default function AdminPage() {
     }
   }
 
-  const styleTabla = { width: '100%', borderCollapse: 'collapse', fontSize: '13px' };
-  const styleTh = { textAlign: 'left', padding: '8px 6px', borderBottom: '1px solid #333', color: '#999', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase' };
-  const styleTd = { padding: '8px 6px', borderBottom: '1px solid #222' };
+  const styleTabla = { width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: '#1a1a1a' };
+  const styleTh = { textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #3a3a3a', color: '#a0a0a0', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', background: '#1a1a1a' };
+  const styleTd = { padding: '8px 10px', borderBottom: '1px solid #2a2a2a', color: '#f5f5f5', fontSize: '13px' };
   const styleBtn = { padding: '6px 12px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' };
   const styleBtnSec = { padding: '6px 12px', background: '#333', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0a0a0a', color: '#e5e5e5', padding: '24px' }}>
+    <div style={{ minHeight: '100vh', background: '#0a0a0a', color: '#f5f5f5', padding: '24px' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
           <h1 style={{ fontSize: '20px', fontWeight: 800, margin: 0 }}>Administración · EL 3%</h1>
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-            <Link href="/" style={{ color: '#888', fontSize: '12px', textDecoration: 'none' }}>← Volver</Link>
-          </div>
+          <Link href="/" style={{ color: '#a0a0a0', fontSize: '12px', textDecoration: 'none' }}>← Volver</Link>
         </div>
 
         {error && (
@@ -109,11 +107,11 @@ export default function AdminPage() {
 
         <h2 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 12px' }}>Posiciones abiertas ({abiertas.length})</h2>
         {cargando ? (
-          <p style={{ color: '#666', fontSize: '13px' }}>Cargando…</p>
+          <p style={{ color: '#707070', fontSize: '13px' }}>Cargando…</p>
         ) : abiertas.length === 0 ? (
-          <p style={{ color: '#666', fontSize: '13px' }}>Sin posiciones abiertas.</p>
+          <p style={{ color: '#707070', fontSize: '13px' }}>Sin posiciones abiertas.</p>
         ) : (
-          <div style={{ overflowX: 'auto', marginBottom: '32px' }}>
+          <div style={{ overflowX: 'auto', marginBottom: '32px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
             <table style={styleTabla}>
               <thead>
                 <tr>
@@ -147,9 +145,9 @@ export default function AdminPage() {
 
         <h2 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 12px' }}>Operaciones cerradas ({cerradas.length})</h2>
         {cerradas.length === 0 ? (
-          <p style={{ color: '#666', fontSize: '13px' }}>Sin operaciones cerradas.</p>
+          <p style={{ color: '#707070', fontSize: '13px' }}>Sin operaciones cerradas.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
             <table style={styleTabla}>
               <thead>
                 <tr>
@@ -179,23 +177,23 @@ export default function AdminPage() {
 
         {vender && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 50 }}>
-            <div style={{ background: '#111', border: '1px solid #333', borderRadius: '8px', padding: '20px', maxWidth: '400px', width: '100%' }}>
+            <div style={{ background: '#1a1a1a', border: '1px solid #3a3a3a', borderRadius: '8px', padding: '20px', maxWidth: '400px', width: '100%' }}>
               <h3 style={{ margin: '0 0 12px', fontSize: '16px' }}>Vender {vender.ticker}</h3>
-              <p style={{ fontSize: '12px', color: '#888', margin: '0 0 16px' }}>
+              <p style={{ fontSize: '12px', color: '#a0a0a0', margin: '0 0 16px' }}>
                 Precio de entrada: {formatoPrecio(vender.precio_entrada)} · {vender.acciones} acciones
               </p>
               <div style={{ display: 'grid', gap: '10px', marginBottom: '16px' }}>
-                <label style={{ fontSize: '12px', color: '#aaa' }}>
+                <label style={{ fontSize: '12px', color: '#a0a0a0' }}>
                   Fecha de venta
-                  <input type="date" value={fechaVenta} onChange={(e) => setFechaVenta(e.target.value)} style={{ width: '100%', padding: '8px', marginTop: '4px', background: '#0a0a0a', border: '1px solid #333', borderRadius: '4px', color: '#e5e5e5' }} />
+                  <input type="date" value={fechaVenta} onChange={(e) => setFechaVenta(e.target.value)} style={{ width: '100%', padding: '8px', marginTop: '4px', background: '#0a0a0a', border: '1px solid #3a3a3a', borderRadius: '4px', color: '#f5f5f5' }} />
                 </label>
-                <label style={{ fontSize: '12px', color: '#aaa' }}>
+                <label style={{ fontSize: '12px', color: '#a0a0a0' }}>
                   Precio de venta (€)
-                  <input type="number" step="0.01" value={precioVenta} onChange={(e) => setPrecioVenta(e.target.value)} style={{ width: '100%', padding: '8px', marginTop: '4px', background: '#0a0a0a', border: '1px solid #333', borderRadius: '4px', color: '#e5e5e5' }} />
+                  <input type="number" step="0.01" value={precioVenta} onChange={(e) => setPrecioVenta(e.target.value)} style={{ width: '100%', padding: '8px', marginTop: '4px', background: '#0a0a0a', border: '1px solid #3a3a3a', borderRadius: '4px', color: '#f5f5f5' }} />
                 </label>
-                <label style={{ fontSize: '12px', color: '#aaa' }}>
+                <label style={{ fontSize: '12px', color: '#a0a0a0' }}>
                   Comisión de venta (€)
-                  <input type="number" step="0.01" value={comisionVenta} onChange={(e) => setComisionVenta(e.target.value)} style={{ width: '100%', padding: '8px', marginTop: '4px', background: '#0a0a0a', border: '1px solid #333', borderRadius: '4px', color: '#e5e5e5' }} />
+                  <input type="number" step="0.01" value={comisionVenta} onChange={(e) => setComisionVenta(e.target.value)} style={{ width: '100%', padding: '8px', marginTop: '4px', background: '#0a0a0a', border: '1px solid #3a3a3a', borderRadius: '4px', color: '#f5f5f5' }} />
                 </label>
               </div>
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
