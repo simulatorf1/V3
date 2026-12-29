@@ -1,224 +1,407 @@
+// app/page.js
+
 import Link from 'next/link';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import Buscador from '../components/Buscador';
-import WatchlistZona from '../components/WatchlistZona';
-import ActividadFavoritos from '../components/ActividadFavoritos';
-import RegistrarVisitaGlobal from '../components/RegistrarVisitaGlobal';
-import FiltroBolsa from '../components/FiltroBolsa';
-import ComparadorHome from '../components/ComparadorHome';
-import { bolsaDesdeTicker } from '../lib/bolsas';
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
-function TablaTop({ titulo, items, color }) {
-  if (!items || items.length === 0) {
-    return (
-      <div style={{ padding: '10px 12px', background: '#111', border: '1px solid #222', borderRadius: '6px' }}>
-        <div style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#666', marginBottom: '8px' }}>
-          {titulo}
-        </div>
-        <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>Sin datos.</p>
-      </div>
-    );
-  }
-  return (
-    <div style={{ padding: '10px 12px', background: '#111', border: '1px solid #222', borderRadius: '6px' }}>
-      <div style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#666', marginBottom: '6px' }}>
-        {titulo}
-      </div>
-      <div style={{ display: 'grid', gap: 0 }}>
-        {items.map((e, i) => (
-          <Link
-            key={e.ticker}
-            href={`/analisis/${e.slug}`}
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '6px 4px',
-              borderBottom: i < items.length - 1 ? '1px solid #1a1a1a' : 'none',
-              textDecoration: 'none',
-              color: '#e5e5e5',
-              fontSize: '12px'
-            }}
-          >
-            <span style={{ display: 'flex', gap: '8px', alignItems: 'center', overflow: 'hidden' }}>
-              <span style={{ fontSize: '10px', color: '#555', fontWeight: 600, minWidth: '14px' }}>{i + 1}</span>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.nombre}</span>
-            </span>
-            <strong style={{ color, fontSize: '12px', marginLeft: '8px' }}>{e.pct_subidas_diario}%</strong>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
+function formatoPrecio(n) {
+  if (n === null || n === undefined) return '—';
+  return Number(n).toFixed(2) + ' €';
 }
 
-function MiniRadar({ empresas }) {
-  if (!empresas || empresas.length === 0) return null;
-  const seleccionadas = empresas.filter((e) => e.percentil !== null && e.percentil <= 20).sort((a, b) => a.percentil - b.percentil).slice(0, 5);
-  if (seleccionadas.length === 0) return null;
-  return (
-    <div style={{ marginTop: '16px' }}>
-      <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#666', marginBottom: '6px' }}>
-        Radar de coincidencias · percentil ≤ 20
-      </div>
-      <div style={{ display: 'grid', gap: 0, background: '#111', border: '1px solid #222', borderRadius: '6px', overflow: 'hidden' }}>
-        {seleccionadas.map((e, i) => (
-          <Link
-            key={e.ticker}
-            href={`/analisis/${e.slug}`}
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '8px 12px',
-              borderBottom: i < seleccionadas.length - 1 ? '1px solid #1a1a1a' : 'none',
-              textDecoration: 'none',
-              color: '#e5e5e5',
-              fontSize: '12px'
-            }}
-          >
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.nombre}</span>
-            <span style={{ display: 'flex', gap: '12px', fontSize: '11px', marginLeft: '8px' }}>
-              <span style={{ color: '#888' }}>P: <strong style={{ color: '#e5e5e5' }}>{e.percentil}</strong></span>
-              <span style={{ color: '#22c55e', fontWeight: 700 }}>{e.pct_subidas_diario}%</span>
-            </span>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
+function formatoPct(n) {
+  if (n === null || n === undefined) return '—';
+  const signo = n >= 0 ? '+' : '';
+  return `${signo}${Number(n).toFixed(2)}%`;
 }
 
-async function cargarHome(bolsa) {
-  const { data: paginas } = await supabaseAdmin
-    .from('paginas')
-    .select('ticker, slug, percentil, zona, variacion60, pct_subidas_diario, pct_subidas_semanal, retorno_medio_diario, retorno_medio_semanal, casos_diario, casos_semanal')
-    .not('pct_subidas_diario', 'is', null);
+const cardStyle = {
+  padding: '12px',
+  background: '#111',
+  border: '1px solid #222',
+  borderRadius: '6px'
+};
+const thStyle = {
+  textAlign: 'left',
+  padding: '6px 8px',
+  borderBottom: '1px solid #333',
+  color: '#999',
+  fontWeight: 600,
+  fontSize: '11px',
+  textTransform: 'uppercase'
+};
+const tdStyle = {
+  padding: '6px 8px',
+  borderBottom: '1px solid #1a1a1a',
+  fontSize: '12px'
+};
+const seccionTitle = {
+  fontSize: '11px',
+  fontWeight: 700,
+  textTransform: 'uppercase',
+  letterSpacing: '0.6px',
+  color: '#666',
+  marginBottom: '8px'
+};
 
-  if (!paginas || paginas.length === 0) return { topSubida: [], topBajada: [], contexto: null, empresasFavoritos: [], todas: [] };
+async function cargarDatos() {
+  const [
+    senalesRes,
+    abiertasRes,
+    cerradasRes,
+    articulosRes,
+    empresasRes
+  ] = await Promise.all([
+    supabaseAdmin
+      .from('senales')
+      .select('*')
+      .order('fecha', { ascending: false })
+      .limit(50),
+    supabaseAdmin
+      .from('operaciones')
+      .select('*')
+      .eq('estado', 'abierta')
+      .order('fecha_entrada', { ascending: false }),
+    supabaseAdmin
+      .from('operaciones')
+      .select('*')
+      .eq('estado', 'cerrada')
+      .order('fecha_venta', { ascending: false })
+      .limit(20),
+    supabaseAdmin
+      .from('articulos')
+      .select('slug, titulo, ticker, tipo, publicado_at')
+      .order('publicado_at', { ascending: false })
+      .limit(10),
+    supabaseAdmin
+      .from('empresas')
+      .select('ticker, nombre')
+  ]);
 
-  const tickers = paginas.map((p) => p.ticker);
-  const { data: empresas } = await supabaseAdmin.from('empresas').select('ticker, nombre, sector, mercado').in('ticker', tickers);
   const mapaEmpresas = {};
-  for (const e of empresas || []) mapaEmpresas[e.ticker] = e;
+  for (const e of empresasRes.data || []) mapaEmpresas[e.ticker] = e.nombre;
 
-  const todas = paginas.map((p) => ({ ...p, nombre: mapaEmpresas[p.ticker]?.nombre || p.ticker, sector: mapaEmpresas[p.ticker]?.sector || null, bolsa: bolsaDesdeTicker(p.ticker) })).filter((e) => e.bolsa === bolsa);
+  const todasSenales = senalesRes.data || [];
+  const hoy = new Date().toISOString().slice(0, 10);
 
-  const topSubida = todas.filter((e) => e.percentil !== null && e.percentil <= 30).sort((a, b) => b.pct_subidas_diario - a.pct_subidas_diario).slice(0, 10);
-  const topBajada = todas.filter((e) => e.percentil !== null && e.percentil >= 70).sort((a, b) => a.pct_subidas_diario - b.pct_subidas_diario).slice(0, 10);
+  // Señales de hoy: todas las de la fecha más reciente (último día con datos)
+  const fechas = [...new Set(todasSenales.map((s) => s.fecha))].sort().reverse();
+  const fechaUltima = fechas[0] || null;
+  const senalesUltimoDia = fechaUltima
+    ? todasSenales.filter((s) => s.fecha === fechaUltima)
+    : [];
 
-  const zonaBaja = todas.filter((e) => e.zona === 'baja').length;
-  const zonaAlta = todas.filter((e) => e.zona === 'alta').length;
-  const zonaMedia = todas.filter((e) => e.zona === 'media').length;
+  // Vigilancia: empresas con SMI por debajo de -30 sin señal reciente
+  const tickersConSenalReciente = new Set(
+    todasSenales.slice(0, 50).map((s) => s.ticker)
+  );
 
-  const empresasFavoritos = todas.map((e) => ({ ticker: e.ticker, nombre: e.nombre, sector: e.sector, zona: e.zona, variacion60: e.variacion60 }));
+  const { data: paginasVigilancia } = await supabaseAdmin
+    .from('paginas')
+    .select('ticker, slug, smi_actual, smi_ultimos_3, precio_actual, actualizado_at')
+    .lt('smi_actual', -30)
+    .order('smi_actual', { ascending: true })
+    .limit(30);
 
-  return { topSubida, topBajada, contexto: { zonaBaja, zonaAlta, zonaMedia, total: todas.length }, empresasFavoritos, todas };
+  const vigilancia = (paginasVigilancia || [])
+    .filter((p) => !tickersConSenalReciente.has(p.ticker))
+    .slice(0, 10)
+    .map((p) => {
+      const smis = p.smi_ultimos_3 || [];
+      const s0 = smis[smis.length - 1];
+      const s1 = smis[smis.length - 2];
+      return {
+        ticker: p.ticker,
+        nombre: mapaEmpresas[p.ticker] || p.ticker,
+        slug: p.slug,
+        smiActual: p.smi_actual,
+        smiAnterior: s1 ?? null,
+        variacion: (s0 !== null && s0 !== undefined && s1 !== null && s1 !== undefined) ? s0 - s1 : null,
+        distancia: p.smi_actual !== null && p.smi_actual !== undefined ? p.smi_actual - (-40) : null
+      };
+    });
+
+  // Resultados del mes actual
+  const cerradas = cerradasRes.data || [];
+  const mesActual = new Date().toISOString().slice(0, 7); // YYYY-MM
+  const cerradasMes = cerradas.filter((op) => (op.fecha_venta || '').startsWith(mesActual));
+  const ganadorasMes = cerradasMes.filter((op) => Number(op.resultado_neto) > 0).length;
+  const perdedorasMes = cerradasMes.filter((op) => Number(op.resultado_neto) < 0).length;
+  const beneficioNetoMes = cerradasMes.reduce((a, op) => a + Number(op.resultado_neto || 0), 0);
+  const capitalMes = cerradasMes.reduce((a, op) => a + Number(op.capital || 0), 0);
+  const rentabilidadMes = capitalMes > 0 ? (beneficioNetoMes / capitalMes) * 100 : 0;
+
+  return {
+    senalesUltimoDia: senalesUltimoDia.map((s) => ({
+      ticker: s.ticker,
+      nombre: mapaEmpresas[s.ticker] || s.ticker,
+      fecha: s.fecha,
+      smiAnterior: s.smi_anterior,
+      smiActual: s.smi_actual,
+      precio: s.precio_cierre
+    })),
+    fechaUltima,
+    abiertas: abiertasRes.data || [],
+    cerradas: cerradas.slice(0, 10),
+    articulos: articulosRes.data || [],
+    vigilancia,
+    resultadosMes: {
+      mes: mesActual,
+      cerradas: cerradasMes.length,
+      ganadoras: ganadorasMes,
+      perdedoras: perdedorasMes,
+      beneficioNeto: beneficioNetoMes,
+      rentabilidad: rentabilidadMes
+    },
+    mapaEmpresas
+  };
 }
 
-export default async function Home({ searchParams }) {
-  const bolsa = searchParams?.bolsa || 'mc';
-  const { topSubida, topBajada, contexto, empresasFavoritos, todas } = await cargarHome(bolsa);
-
-  const statCardStyle = { padding: '10px 12px', background: '#111', border: '1px solid #222', borderRadius: '6px' };
-  const statLabelStyle = { fontSize: '10px', color: '#666', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' };
-  const statValueStyle = { fontSize: '20px', fontWeight: 800, color: '#f5f5f5', lineHeight: 1.1 };
+export default async function Home() {
+  const datos = await cargarDatos();
 
   return (
-    <div className="home-dark" style={{ minHeight: '100vh', paddingBottom: '32px' }}>
-      <RegistrarVisitaGlobal />
+    <div style={{ minHeight: '100vh', paddingBottom: '40px' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 16px' }}>
 
-        {/* Header compacto */}
-        <header style={{ padding: '20px 0 14px', borderBottom: '1px solid #222', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-          <div>
-            <h1 style={{ fontSize: '20px', fontWeight: 800, margin: 0, letterSpacing: '-0.02em', color: '#f5f5f5' }}>Equaty</h1>
-            <p style={{ color: '#666', fontSize: '11px', margin: '2px 0 0' }}>
-              Análisis estadístico de empresas cotizadas · No es recomendación de inversión
-            </p>
-          </div>
+        <header style={{ padding: '20px 0 14px', borderBottom: '1px solid #222' }}>
+          <h1 style={{ fontSize: '20px', fontWeight: 800, margin: 0, letterSpacing: '-0.02em', color: '#f5f5f5' }}>Equaty</h1>
+          <p style={{ color: '#666', fontSize: '11px', margin: '2px 0 0' }}>
+            Registro transparente de operaciones · No es recomendación de inversión
+          </p>
         </header>
 
-        {/* Buscador */}
-        <div style={{ marginTop: '14px' }}>
-          <Buscador dark bolsaActual={bolsa} />
-        </div>
-
-        {/* Favoritos */}
-        <div style={{ marginTop: '12px' }}>
-          <WatchlistZona>
-            <ActividadFavoritos empresas={empresasFavoritos} modo="compacto" />
-          </WatchlistZona>
-        </div>
-
-        {/* Comparador */}
         <div style={{ marginTop: '16px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#666', marginBottom: '6px' }}>
-            Comparador
+          <Buscador dark />
+        </div>
+
+        {/* Señales de compra de hoy */}
+        <section style={{ marginTop: '24px' }}>
+          <div style={seccionTitle}>
+            Señales de compra {datos.fechaUltima ? `· ${datos.fechaUltima}` : ''}
           </div>
-          <ComparadorHome />
-        </div>
-
-        {/* Rankings */}
-        <div style={{ marginTop: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#666' }}>
-              Rankings · {todas.length} empresas
+          {datos.senalesUltimoDia.length === 0 ? (
+            <div style={cardStyle}>
+              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>
+                No hay señales de compra en la última sesión.
+              </p>
             </div>
-            <FiltroBolsa valorActual={bolsa} dark />
-          </div>
-
-          {contexto && contexto.total > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px' }}>
-              <div style={statCardStyle}>
-                <div style={statLabelStyle}>Zona baja</div>
-                <div style={{ ...statValueStyle, color: '#22c55e' }}>{contexto.zonaBaja}</div>
-              </div>
-              <div style={statCardStyle}>
-                <div style={statLabelStyle}>Zona media</div>
-                <div style={statValueStyle}>{contexto.zonaMedia}</div>
-              </div>
-              <div style={statCardStyle}>
-                <div style={statLabelStyle}>Zona alta</div>
-                <div style={{ ...statValueStyle, color: '#ef4444' }}>{contexto.zonaAlta}</div>
-              </div>
-              <div style={statCardStyle}>
-                <div style={statLabelStyle}>Total</div>
-                <div style={statValueStyle}>{contexto.total}</div>
-              </div>
+          ) : (
+            <div style={{ display: 'grid', gap: '8px' }}>
+              {datos.senalesUltimoDia.map((s) => (
+                <Link
+                  key={s.ticker + s.fecha}
+                  href={`/analisis/${s.ticker.toLowerCase()}`}
+                  style={{ ...cardStyle, textDecoration: 'none', color: '#e5e5e5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}
+                >
+                  <div>
+                    <strong style={{ fontSize: '14px' }}>{s.nombre}</strong>
+                    <span style={{ fontSize: '11px', color: '#888', marginLeft: '8px' }}>{s.ticker}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '14px', fontSize: '11px', color: '#aaa' }}>
+                    <span>SMI: <strong style={{ color: '#e5e5e5' }}>{s.smiAnterior?.toFixed(1)} → {s.smiActual?.toFixed(1)}</strong></span>
+                    <span>Entrada: <strong style={{ color: '#e5e5e5' }}>{formatoPrecio(s.precio)}</strong></span>
+                  </div>
+                </Link>
+              ))}
             </div>
           )}
+        </section>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '8px' }}>
-            <TablaTop titulo="Top 10 · mayor probabilidad de subida" items={topSubida} color="#22c55e" />
-            <TablaTop titulo="Top 10 · mayor probabilidad de bajada" items={topBajada} color="#ef4444" />
+        {/* Cartera abierta */}
+        <section style={{ marginTop: '24px' }}>
+          <div style={seccionTitle}>Nuestra cartera abierta ({datos.abiertas.length})</div>
+          {datos.abiertas.length === 0 ? (
+            <div style={cardStyle}>
+              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>Sin posiciones abiertas.</p>
+            </div>
+          ) : (
+            <div style={{ ...cardStyle, overflowX: 'auto', padding: 0 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={thStyle}>Empresa</th>
+                    <th style={thStyle}>Entrada</th>
+                    <th style={thStyle}>Precio</th>
+                    <th style={thStyle}>Acciones</th>
+                    <th style={thStyle}>Máximo</th>
+                    <th style={thStyle}>Rent. máx.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {datos.abiertas.map((op) => (
+                    <tr key={op.id}>
+                      <td style={tdStyle}>
+                        <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#e5e5e5', textDecoration: 'none', fontWeight: 600 }}>
+                          {datos.mapaEmpresas[op.ticker] || op.ticker}
+                        </Link>
+                        <div style={{ fontSize: '10px', color: '#666' }}>{op.ticker}</div>
+                      </td>
+                      <td style={tdStyle}>{op.fecha_entrada}</td>
+                      <td style={tdStyle}>{formatoPrecio(op.precio_entrada)}</td>
+                      <td style={tdStyle}>{op.acciones}</td>
+                      <td style={tdStyle}>{formatoPrecio(op.maximo_alcanzado)}</td>
+                      <td style={{ ...tdStyle, color: Number(op.maximo_rentabilidad) >= 0 ? '#22c55e' : '#ef4444' }}>
+                        {formatoPct(op.maximo_rentabilidad)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* En vigilancia */}
+        <section style={{ marginTop: '24px' }}>
+          <div style={seccionTitle}>En vigilancia · SMI cerca de -40</div>
+          {datos.vigilancia.length === 0 ? (
+            <div style={cardStyle}>
+              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>Sin empresas en vigilancia.</p>
+            </div>
+          ) : (
+            <div style={{ ...cardStyle, overflowX: 'auto', padding: 0 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={thStyle}>Empresa</th>
+                    <th style={thStyle}>SMI actual</th>
+                    <th style={thStyle}>SMI anterior</th>
+                    <th style={thStyle}>Variación</th>
+                    <th style={thStyle}>Distancia a -40</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {datos.vigilancia.map((v) => (
+                    <tr key={v.ticker}>
+                      <td style={tdStyle}>
+                        <Link href={`/analisis/${v.ticker.toLowerCase()}`} style={{ color: '#e5e5e5', textDecoration: 'none', fontWeight: 600 }}>
+                          {v.nombre}
+                        </Link>
+                        <div style={{ fontSize: '10px', color: '#666' }}>{v.ticker}</div>
+                      </td>
+                      <td style={tdStyle}>{v.smiActual?.toFixed(2)}</td>
+                      <td style={tdStyle}>{v.smiAnterior !== null ? v.smiAnterior.toFixed(2) : '—'}</td>
+                      <td style={{ ...tdStyle, color: v.variacion >= 0 ? '#22c55e' : '#ef4444' }}>
+                        {v.variacion !== null ? formatoPct(v.variacion) : '—'}
+                      </td>
+                      <td style={tdStyle}>{v.distancia !== null ? v.distancia.toFixed(2) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* Últimas operaciones cerradas */}
+        <section style={{ marginTop: '24px' }}>
+          <div style={seccionTitle}>Últimas operaciones cerradas ({datos.cerradas.length})</div>
+          {datos.cerradas.length === 0 ? (
+            <div style={cardStyle}>
+              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>Sin operaciones cerradas todavía.</p>
+            </div>
+          ) : (
+            <div style={{ ...cardStyle, overflowX: 'auto', padding: 0 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={thStyle}>Empresa</th>
+                    <th style={thStyle}>Compra</th>
+                    <th style={thStyle}>Venta</th>
+                    <th style={thStyle}>Resultado</th>
+                    <th style={thStyle}>Rent. neta</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {datos.cerradas.map((op) => (
+                    <tr key={op.id}>
+                      <td style={tdStyle}>
+                        <strong>{datos.mapaEmpresas[op.ticker] || op.ticker}</strong>
+                        <div style={{ fontSize: '10px', color: '#666' }}>{op.ticker}</div>
+                      </td>
+                      <td style={tdStyle}>{op.fecha_entrada} · {formatoPrecio(op.precio_entrada)}</td>
+                      <td style={tdStyle}>{op.fecha_venta} · {formatoPrecio(op.precio_venta)}</td>
+                      <td style={{ ...tdStyle, color: Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444' }}>
+                        {formatoPrecio(op.resultado_neto)}
+                      </td>
+                      <td style={{ ...tdStyle, color: Number(op.rentabilidad_neta) >= 0 ? '#22c55e' : '#ef4444' }}>
+                        {formatoPct(op.rentabilidad_neta)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* Resultados del mes */}
+        <section style={{ marginTop: '24px' }}>
+          <div style={seccionTitle}>Resultados · {datos.resultadosMes.mes}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Cerradas</div>
+              <div style={{ fontSize: '20px', fontWeight: 800 }}>{datos.resultadosMes.cerradas}</div>
+            </div>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Ganadoras</div>
+              <div style={{ fontSize: '20px', fontWeight: 800, color: '#22c55e' }}>{datos.resultadosMes.ganadoras}</div>
+            </div>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Perdedoras</div>
+              <div style={{ fontSize: '20px', fontWeight: 800, color: '#ef4444' }}>{datos.resultadosMes.perdedoras}</div>
+            </div>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Beneficio neto</div>
+              <div style={{ fontSize: '20px', fontWeight: 800, color: datos.resultadosMes.beneficioNeto >= 0 ? '#22c55e' : '#ef4444' }}>
+                {formatoPrecio(datos.resultadosMes.beneficioNeto)}
+              </div>
+            </div>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Rentabilidad</div>
+              <div style={{ fontSize: '20px', fontWeight: 800, color: datos.resultadosMes.rentabilidad >= 0 ? '#22c55e' : '#ef4444' }}>
+                {formatoPct(datos.resultadosMes.rentabilidad)}
+              </div>
+            </div>
           </div>
+        </section>
 
-          <p style={{ fontSize: '10px', color: '#555', marginTop: '8px', lineHeight: 1.5 }}>
-            Ranking calculado sobre el porcentaje de subidas en casos históricos similares. No es una predicción ni una recomendación de inversión.
-          </p>
+        {/* Últimos artículos */}
+        <section style={{ marginTop: '24px' }}>
+          <div style={seccionTitle}>Últimas publicaciones</div>
+          {datos.articulos.length === 0 ? (
+            <div style={cardStyle}>
+              <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>Sin publicaciones todavía.</p>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: '6px' }}>
+              {datos.articulos.map((a) => (
+                <Link
+                  key={a.slug}
+                  href={`/articulos/${a.slug}`}
+                  style={{ ...cardStyle, textDecoration: 'none', color: '#e5e5e5', fontSize: '13px' }}
+                >
+                  <strong style={{ fontWeight: 600 }}>{a.titulo}</strong>
+                  <div style={{ fontSize: '11px', color: '#666', marginTop: '2px' }}>
+                    {a.ticker} · {a.tipo} · {a.publicado_at?.slice(0, 10)}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
 
-          <MiniRadar empresas={todas} />
-        </div>
+        {/* Enlaces */}
+        <section style={{ marginTop: '24px', display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '12px' }}>
+          <Link href="/metodologia" style={{ color: '#888', textDecoration: 'none' }}>Metodología</Link>
+          <Link href="/posiciones" style={{ color: '#888', textDecoration: 'none' }}>Histórico</Link>
+          <Link href="/favoritos" style={{ color: '#888', textDecoration: 'none' }}>Favoritos</Link>
+          <Link href="/aviso-legal" style={{ color: '#888', textDecoration: 'none' }}>Aviso legal</Link>
+        </section>
 
-        {/* Herramientas */}
-        <div style={{ marginTop: '16px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#666', marginBottom: '6px' }}>
-            Más herramientas
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px' }}>
-            <Link href="/sectores" style={{ display: 'block', padding: '10px 12px', background: '#111', border: '1px solid #222', borderRadius: '6px', textDecoration: 'none', color: '#e5e5e5' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '2px' }}>Sectores</div>
-              <div style={{ fontSize: '11px', color: '#666' }}>Empresas agrupadas por sector</div>
-            </Link>
-            <Link href="/radar" style={{ display: 'block', padding: '10px 12px', background: '#111', border: '1px solid #222', borderRadius: '6px', textDecoration: 'none', color: '#e5e5e5' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '2px' }}>Radar completo</div>
-              <div style={{ fontSize: '11px', color: '#666' }}>Filtra por percentil y zona</div>
-            </Link>
-          </div>
-        </div>
       </div>
     </div>
   );
