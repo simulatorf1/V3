@@ -1,104 +1,208 @@
+// app/posiciones/page.js
+
 import Link from 'next/link';
-import { supabase } from '../../lib/supabase';
+import { supabaseAdmin } from '../../lib/supabaseAdmin';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 600;
 
-export const metadata = {
-  title: 'Posiciones de referencia — V3',
-  description: 'Backtesting público de las posiciones abiertas por el algoritmo.'
-};
-
-function slugEmpresa(e) {
-  const nombreLimpio = (e.nombre || e.ticker)
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return `${e.ticker.toLowerCase()}__${nombreLimpio}`;
+function formatoPrecio(n) {
+  if (n === null || n === undefined) return '—';
+  return Number(n).toFixed(2) + ' €';
 }
 
-export default async function Posiciones() {
-  const { data: paginas } = await supabase
-    .from('paginas')
-    .select('ticker, datos');
+function formatoPct(n) {
+  if (n === null || n === undefined) return '—';
+  const signo = n >= 0 ? '+' : '';
+  return `${signo}${Number(n).toFixed(2)}%`;
+}
 
-  const posiciones = [];
-  for (const p of paginas || []) {
-    if (!p.datos) continue;
-    if (!p.datos.posicionAbierta) continue;
-    const ultima = (p.datos.senales || []).slice(-1)[0];
-    if (!ultima || ultima.tipo !== 'compra') continue;
+const cardStyle = { padding: '16px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' };
+const thStyle = { textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #3a3a3a', color: '#a0a0a0', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', background: '#1a1a1a' };
+const tdStyle = { padding: '8px 10px', borderBottom: '1px solid #2a2a2a', fontSize: '13px', color: '#f5f5f5' };
+const seccionTitle = { fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' };
 
-    const { data: emp } = await supabase
-      .from('empresas')
-      .select('ticker, nombre, sector')
-      .eq('ticker', p.ticker)
-      .maybeSingle();
+export default async function PosicionesPage() {
+  const { data: cerradas } = await supabaseAdmin
+    .from('operaciones')
+    .select('*')
+    .eq('estado', 'cerrada')
+    .order('fecha_venta', { ascending: false });
 
-    posiciones.push({
-      ticker: p.ticker,
-      nombre: emp?.nombre || p.ticker,
-      sector: emp?.sector || null,
-      fecha: ultima.fecha,
-      precioEntrada: ultima.precio,
-      precioActual: p.datos.precioActual,
-      variacion: ultima.precio
-        ? ((p.datos.precioActual - ultima.precio) / ultima.precio) * 100
-        : null
-    });
+  const { data: abiertas } = await supabaseAdmin
+    .from('operaciones')
+    .select('*')
+    .eq('estado', 'abierta')
+    .order('fecha_entrada', { ascending: false });
+
+  const { data: empresas } = await supabaseAdmin.from('empresas').select('ticker, nombre');
+  const mapaEmpresas = {};
+  for (const e of empresas || []) mapaEmpresas[e.ticker] = e.nombre;
+
+  // Agrupar cerradas por mes
+  const porMes = {};
+  for (const op of cerradas || []) {
+    if (!op.fecha_venta) continue;
+    const mes = op.fecha_venta.slice(0, 7);
+    if (!porMes[mes]) porMes[mes] = [];
+    porMes[mes].push(op);
   }
 
+  const meses = Object.keys(porMes).sort().reverse();
+
+  function resumenMes(ops) {
+    const ganadoras = ops.filter((o) => Number(o.resultado_neto) > 0).length;
+    const perdedoras = ops.filter((o) => Number(o.resultado_neto) < 0).length;
+    const beneficioNeto = ops.reduce((a, o) => a + Number(o.resultado_neto || 0), 0);
+    const capital = ops.reduce((a, o) => a + Number(o.capital || 0), 0);
+    const rentabilidad = capital > 0 ? (beneficioNeto / capital) * 100 : 0;
+    return { cerradas: ops.length, ganadoras, perdedoras, beneficioNeto, rentabilidad };
+  }
+
+  // Totales históricos
+  const totalCerradas = (cerradas || []).length;
+  const totalGanadoras = (cerradas || []).filter((o) => Number(o.resultado_neto) > 0).length;
+  const totalBeneficio = (cerradas || []).reduce((a, o) => a + Number(o.resultado_neto || 0), 0);
+  const totalCapital = (cerradas || []).reduce((a, o) => a + Number(o.capital || 0), 0);
+  const totalRentabilidad = totalCapital > 0 ? (totalBeneficio / totalCapital) * 100 : 0;
+  const porcentajeAcierto = totalCerradas > 0 ? (totalGanadoras / totalCerradas) * 100 : 0;
+
   return (
-    <main className="v3-container">
-      <h1>Posiciones de referencia (backtesting)</h1>
-      <p style={{ color: 'var(--v3-text-soft)' }}>
-        Simulación pública de las posiciones abiertas por el algoritmo en su registro histórico.
-        No son operaciones reales.
+    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px 60px' }}>
+      <h1 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 4px', color: '#f5f5f5' }}>Histórico de operaciones</h1>
+      <p style={{ color: '#a0a0a0', fontSize: '13px', margin: '0 0 24px' }}>
+        Registro completo de las operaciones de la estrategia EL 3%.
       </p>
 
-      {posiciones.length === 0 ? (
-        <p>Actualmente no hay posiciones abiertas según las reglas del algoritmo.</p>
-      ) : (
-        <div style={{ overflowX: 'auto', marginTop: '20px' }}>
-          <table className="v3-table">
-            <thead>
-              <tr>
-                <th>Empresa</th>
-                <th>Fecha entrada</th>
-                <th>Precio entrada</th>
-                <th>Precio actual</th>
-                <th>Variación</th>
-              </tr>
-            </thead>
-            <tbody>
-              {posiciones.map((p) => (
-                <tr key={p.ticker}>
-                  <td>
-                    <Link href={`/analisis/${slugEmpresa(p)}`}>
-                      {p.nombre} ({p.ticker})
-                    </Link>
-                  </td>
-                  <td>{p.fecha}</td>
-                  <td>{p.precioEntrada?.toFixed(2)}</td>
-                  <td>{p.precioActual?.toFixed(2)}</td>
-                  <td className={p.variacion >= 0 ? 'v3-pos' : 'v3-neg'}>
-                    {p.variacion !== null
-                      ? `${p.variacion >= 0 ? '+' : ''}${p.variacion.toFixed(2)}%`
-                      : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Totales históricos */}
+      <section style={{ marginBottom: '32px' }}>
+        <div style={seccionTitle}>Totales históricos</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
+          <div style={cardStyle}>
+            <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Operaciones</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: '#f5f5f5' }}>{totalCerradas}</div>
+          </div>
+          <div style={cardStyle}>
+            <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>% Acierto</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: '#f5f5f5' }}>{porcentajeAcierto.toFixed(1)}%</div>
+          </div>
+          <div style={cardStyle}>
+            <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Beneficio neto</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: totalBeneficio >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(totalBeneficio)}</div>
+          </div>
+          <div style={cardStyle}>
+            <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Rentabilidad</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: totalRentabilidad >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPct(totalRentabilidad)}</div>
+          </div>
         </div>
+      </section>
+
+      {/* Operaciones abiertas */}
+      {abiertas && abiertas.length > 0 && (
+        <section style={{ marginBottom: '32px' }}>
+          <div style={seccionTitle}>Operaciones abiertas ({abiertas.length})</div>
+          <div style={{ ...cardStyle, padding: 0, overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Empresa</th>
+                  <th style={thStyle}>Entrada</th>
+                  <th style={thStyle}>Precio</th>
+                  <th style={thStyle}>Acciones</th>
+                  <th style={thStyle}>Máximo</th>
+                  <th style={thStyle}>Rent. máx.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {abiertas.map((op) => (
+                  <tr key={op.id}>
+                    <td style={tdStyle}>
+                      <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', fontWeight: 600 }}>
+                        {mapaEmpresas[op.ticker] || op.ticker}
+                      </Link>
+                      <div style={{ fontSize: '10px', color: '#707070' }}>{op.ticker}</div>
+                    </td>
+                    <td style={tdStyle}>{op.fecha_entrada}</td>
+                    <td style={tdStyle}>{formatoPrecio(op.precio_entrada)}</td>
+                    <td style={tdStyle}>{op.acciones}</td>
+                    <td style={tdStyle}>{formatoPrecio(op.maximo_alcanzado)}</td>
+                    <td style={{ ...tdStyle, color: Number(op.maximo_rentabilidad) >= 0 ? '#22c55e' : '#ef4444' }}>
+                      {formatoPct(op.maximo_rentabilidad)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
-      <p className="v3-aviso-mute" style={{ marginTop: '20px' }}>
-        Las posiciones son registros automáticos que genera el algoritmo según sus reglas
-        predefinidas. No representan operaciones reales realizadas por esta web ni constituyen una
-        sugerencia de compra o venta. El rendimiento pasado no garantiza resultados futuros.
-      </p>
-    </main>
+      {/* Por meses */}
+      {meses.map((mes) => {
+        const ops = porMes[mes];
+        const r = resumenMes(ops);
+        return (
+          <section key={mes} style={{ marginBottom: '32px' }}>
+            <div style={seccionTitle}>{mes}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px', marginBottom: '8px' }}>
+              <div style={cardStyle}>
+                <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', marginBottom: '4px' }}>Cerradas</div>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: '#f5f5f5' }}>{r.cerradas}</div>
+              </div>
+              <div style={cardStyle}>
+                <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', marginBottom: '4px' }}>Ganadoras</div>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: '#22c55e' }}>{r.ganadoras}</div>
+              </div>
+              <div style={cardStyle}>
+                <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', marginBottom: '4px' }}>Perdedoras</div>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: '#ef4444' }}>{r.perdedoras}</div>
+              </div>
+              <div style={cardStyle}>
+                <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', marginBottom: '4px' }}>Beneficio</div>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: r.beneficioNeto >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(r.beneficioNeto)}</div>
+              </div>
+              <div style={cardStyle}>
+                <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', marginBottom: '4px' }}>Rentabilidad</div>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: r.rentabilidad >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPct(r.rentabilidad)}</div>
+              </div>
+            </div>
+            <div style={{ ...cardStyle, padding: 0, overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={thStyle}>Empresa</th>
+                    <th style={thStyle}>Compra</th>
+                    <th style={thStyle}>Venta</th>
+                    <th style={thStyle}>Resultado</th>
+                    <th style={thStyle}>Rent. neta</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ops.map((op) => (
+                    <tr key={op.id}>
+                      <td style={tdStyle}>
+                        <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', fontWeight: 600 }}>
+                          {mapaEmpresas[op.ticker] || op.ticker}
+                        </Link>
+                        <div style={{ fontSize: '10px', color: '#707070' }}>{op.ticker}</div>
+                      </td>
+                      <td style={tdStyle}>{op.fecha_entrada} · {formatoPrecio(op.precio_entrada)}</td>
+                      <td style={tdStyle}>{op.fecha_venta} · {formatoPrecio(op.precio_venta)}</td>
+                      <td style={{ ...tdStyle, color: Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(op.resultado_neto)}</td>
+                      <td style={{ ...tdStyle, color: Number(op.rentabilidad_neta) >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPct(op.rentabilidad_neta)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+
+      {meses.length === 0 && (
+        <div style={cardStyle}>
+          <p style={{ fontSize: '13px', color: '#707070', margin: 0 }}>Todavía no hay operaciones cerradas.</p>
+        </div>
+      )}
+    </div>
   );
 }
