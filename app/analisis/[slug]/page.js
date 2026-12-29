@@ -1,45 +1,17 @@
-import { obtenerOCrearEmpresa, obtenerAnalisis } from '../../../lib/autogenerar';
-import Link from 'next/link';
-import Grafico from '../../../components/Grafico';
-import GraficoSemanal from '../../../components/GraficoSemanal';
-import ContextoReciente from '../../../components/ContextoReciente';
-import RegistrarVisita from '../../../components/RegistrarVisita';
-import BotonesCompartir from '../../../components/BotonesCompartir';
-import ConsensoComunidad from '../../../components/ConsensoComunidad';
-import FormularioAlerta from '../../../components/FormularioAlerta';
-import WatchlistBoton from '../../../components/WatchlistBoton';
-import ContextoSector from '../../../components/ContextoSector';
-import BarraIndicadorVisual from '../../../components/BarraIndicadorVisual';
-import ActividadFavoritos from '../../../components/ActividadFavoritos';
-import { calcularProyeccion } from '../../../lib/proyeccion';
-import { calcularVeredicto } from '../../../lib/veredicto';
-import { supabaseAdmin } from '../../../lib/supabaseAdmin';
-import WatchlistZona from '../../../components/WatchlistZona';
-import Comentarios from '../../../components/Comentarios';
-import VeredictoEstadistico from '../../../components/VeredictoEstadistico';
-import CardsHorizontes from '../../../components/CardsHorizontes';
-import FanChart from '../../../components/FanChart';
-import HistogramaRetornos from '../../../components/HistogramaRetornos';
+// app/analisis/[slug]/page.js
 
-export const revalidate = 43000;
+import Link from 'next/link';
+import { obtenerOCrearEmpresa, obtenerAnalisis } from '../../../lib/autogenerar';
+import Grafico from '../../../components/Grafico';
+import WatchlistBoton from '../../../components/WatchlistBoton';
+import WatchlistZona from '../../../components/WatchlistZona';
+import RegistrarVisita from '../../../components/RegistrarVisita';
+import { supabaseAdmin } from '../../../lib/supabaseAdmin';
+
+export const revalidate = 600;
 export const maxDuration = 60;
 
 const BASE_URL = 'https://equaty.es';
-
-function situacionDesdeZona(zona) {
-  if (zona === 'alta') return 'parte alta del rango';
-  if (zona === 'baja') return 'parte baja del rango';
-  return 'parte intermedia del rango';
-}
-
-function slugSector(s) {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
 
 function fechaMadrid(fecha = new Date()) {
   return new Date(fecha).toLocaleString('es-ES', {
@@ -52,172 +24,33 @@ function fechaMadrid(fecha = new Date()) {
   });
 }
 
-function parseDatos(datos) {
-  if (!datos) return null;
-  if (typeof datos === 'string') {
-    try {
-      return JSON.parse(datos);
-    } catch (e) {
-      return null;
-    }
-  }
-  return datos;
+function formatoPrecio(n) {
+  if (n === null || n === undefined) return '—';
+  return Number(n).toFixed(2) + ' €';
 }
 
-function calcularVariacion(velas, sesiones) {
-  if (!velas || velas.length < 2) return null;
-  let primero;
-  if (sesiones >= velas.length - 1) primero = velas[0]?.close;
-  else primero = velas[velas.length - sesiones - 1]?.close;
-  const ultimo = velas[velas.length - 1]?.close;
-  if (!primero || primero === 0) return null;
-  return ((ultimo - primero) / primero) * 100;
+function formatoPct(n) {
+  if (n === null || n === undefined) return '—';
+  const signo = n >= 0 ? '+' : '';
+  return `${signo}${Number(n).toFixed(2)}%`;
 }
 
-function calcularPercentil(smis, smiActual) {
-  if (!smis || smis.length === 0 || smiActual === null || smiActual === undefined) return null;
-  const validos = smis.filter((v) => v !== null && v !== undefined);
-  if (validos.length === 0) return null;
-  const menores = validos.filter((v) => v < smiActual).length;
-  return Math.round((menores / validos.length) * 100);
-}
-
-function renderizarNegritas(texto) {
-  if (!texto) return null;
-  const partes = texto.split(/(\*\*[^*]+\*\*)/g);
-  return partes.map((p, i) => {
-    if (p.startsWith('**') && p.endsWith('**')) {
-      return <strong key={i}>{p.slice(2, -2)}</strong>;
-    }
-    return <span key={i}>{p}</span>;
-  });
-}
-
-async function cargarConsenso(ticker) {
-  try {
-    const { data } = await supabaseAdmin
-      .from('votos')
-      .select('opcion')
-      .eq('ticker', ticker.toUpperCase());
-
-    if (!data || data.length === 0) {
-      return { total: 0, sentimiento: null, conteo: { seguimiento: 0, cartera: 0, fuera: 0 } };
-    }
-
-    const conteo = { seguimiento: 0, cartera: 0, fuera: 0 };
-    for (const v of data) {
-      if (conteo[v.opcion] !== undefined) conteo[v.opcion]++;
-    }
-    const total = conteo.seguimiento + conteo.cartera + conteo.fuera;
-    let sentimiento = null;
-    if (total > 0) {
-      const max = Math.max(conteo.seguimiento, conteo.cartera, conteo.fuera);
-      if (conteo.seguimiento === max) sentimiento = 'mayoritariamente en seguimiento';
-      else if (conteo.cartera === max) sentimiento = 'mayoritariamente en cartera';
-      else sentimiento = 'mayoritariamente fuera';
-    }
-    return { total, sentimiento, conteo };
-  } catch (e) {
-    return { total: 0, sentimiento: null, conteo: { seguimiento: 0, cartera: 0, fuera: 0 } };
-  }
-}
-
-async function cargarContextoSector(tickerActual, sector) {
-  if (!sector) return { ranking: [], cambiosZona: [], extremosAltos: [], extremosBajos: [] };
-
-  try {
-    const { data: empresasSector } = await supabaseAdmin
-      .from('empresas')
-      .select('ticker, nombre, sector')
-      .eq('sector', sector);
-
-    if (!empresasSector || empresasSector.length === 0) {
-      return { ranking: [], cambiosZona: [], extremosAltos: [], extremosBajos: [] };
-    }
-
-    const tickersSector = empresasSector.map((e) => e.ticker);
-    const empresasMap = {};
-    for (const e of empresasSector) empresasMap[e.ticker] = e;
-
-    const { data: paginas } = await supabaseAdmin
-      .from('paginas')
-      .select('ticker, smi_ultimos_3, variacion60, percentil, zona')
-      .in('ticker', tickersSector)
-      .limit(50);
-
-    const items = [];
-    const cambiosZona = [];
-
-    for (const p of paginas || []) {
-      items.push({
-        ticker: p.ticker,
-        nombre: empresasMap[p.ticker]?.nombre || p.ticker,
-        variacion60: p.variacion60 ?? null,
-        percentil: p.percentil ?? null,
-        zona: p.zona || null
-      });
-
-      const smis3 = Array.isArray(p.smi_ultimos_3) ? p.smi_ultimos_3 : null;
-      if (smis3 && smis3.length === 3 && smis3.every((v) => v !== null && v !== undefined)) {
-        const [s2, s1, s0] = smis3;
-        const pendActual = s0 - s1;
-        const pendAnterior = s1 - s2;
-
-        if (pendAnterior <= 0 && pendActual > 0) {
-          cambiosZona.push({
-            ticker: p.ticker,
-            nombre: empresasMap[p.ticker]?.nombre || p.ticker,
-            categoriaAnterior: 'negativa',
-            categoriaNueva: 'positiva'
-          });
-        } else if (pendAnterior >= 0 && pendActual < 0) {
-          cambiosZona.push({
-            ticker: p.ticker,
-            nombre: empresasMap[p.ticker]?.nombre || p.ticker,
-            categoriaAnterior: 'positiva',
-            categoriaNueva: 'negativa'
-          });
-        }
-      }
-    }
-
-    const ranking = items
-      .filter((i) => i.variacion60 !== null)
-      .sort((a, b) => b.variacion60 - a.variacion60)
-      .slice(0, 15);
-
-    const extremosAltos = items
-      .filter((i) => i.percentil !== null && i.percentil >= 90)
-      .sort((a, b) => b.percentil - a.percentil)
-      .slice(0, 8);
-
-    const extremosBajos = items
-      .filter((i) => i.percentil !== null && i.percentil <= 10)
-      .sort((a, b) => a.percentil - b.percentil)
-      .slice(0, 8);
-
-    return { ranking, cambiosZona, extremosAltos, extremosBajos };
-  } catch (e) {
-    console.error('[contextoSector] Error:', e.message);
-    return { ranking: [], cambiosZona: [], extremosAltos: [], extremosBajos: [] };
-  }
+function extraerTicker(slug) {
+  if (slug.includes('__')) return slug.split('__')[0].toUpperCase();
+  return slug.split('-')[0].toUpperCase();
 }
 
 async function generateMetadata({ params }) {
   const slug = params.slug;
-  let ticker;
-  if (slug.includes('__')) ticker = slug.split('__')[0].toUpperCase();
-  else ticker = slug.split('-')[0].toUpperCase();
+  const ticker = extraerTicker(slug);
 
   try {
     const empresa = await obtenerOCrearEmpresa(ticker);
     if (!empresa) {
-      return { title: `${ticker} — Ficha estadística` };
+      return { title: `${ticker} — Ficha` };
     }
-
-    const fecha = new Date().toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' });
-    const titulo = `${empresa.nombre} (${empresa.ticker}) — Precio, evolución y rango`;
-    const descripcion = `Ficha estadística descriptiva de ${empresa.nombre} (${empresa.ticker}) actualizada el ${fecha}: precio actual, variación en 60 sesiones, comparación sectorial e indicador Equaty. Información histórica, no recomendación de inversión.`;
+    const titulo = `${empresa.nombre} (${empresa.ticker}) — Precio, SMI y operaciones`;
+    const descripcion = `Ficha de ${empresa.nombre} (${empresa.ticker}) en Equaty: evolución del precio, indicador SMI, señales de la estrategia EL 3% y operaciones registradas.`;
     const canonical = `${BASE_URL}/analisis/${slug}`;
 
     return {
@@ -230,34 +63,27 @@ async function generateMetadata({ params }) {
         url: canonical,
         siteName: 'Equaty',
         type: 'article',
-        locale: 'es_ES',
-        images: [
-          {
-            url: `${BASE_URL}/og-image.png`,
-            width: 1200,
-            height: 630,
-            alt: `${empresa.nombre} (${empresa.ticker}) — Ficha estadística descriptiva`
-          }
-        ]
+        locale: 'es_ES'
       },
       twitter: {
         card: 'summary_large_image',
         title: `${titulo} | Equaty`,
-        description: descripcion,
-        images: [`${BASE_URL}/og-image.png`]
+        description: descripcion
       }
     };
   } catch (e) {
-    return { title: `${ticker} — Ficha estadística` };
+    return { title: `${ticker} — Ficha` };
   }
 }
 
+const cardStyle = { padding: '16px', background: '#111', border: '1px solid #222', borderRadius: '6px' };
+const thStyle = { textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid #333', color: '#999', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase' };
+const tdStyle = { padding: '6px 8px', borderBottom: '1px solid #1a1a1a', fontSize: '12px' };
+const seccionTitle = { fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#666', marginBottom: '8px' };
+
 export default async function PaginaEmpresa({ params }) {
   const slug = params.slug;
-
-  let ticker;
-  if (slug.includes('__')) ticker = slug.split('__')[0].toUpperCase();
-  else ticker = slug.split('-')[0].toUpperCase();
+  const ticker = extraerTicker(slug);
 
   let empresa = null;
   try {
@@ -268,184 +94,69 @@ export default async function PaginaEmpresa({ params }) {
 
   if (!empresa) {
     return (
-      <div className="v3-container" style={{ maxWidth: '700px', textAlign: 'center', paddingTop: '80px' }}>
+      <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center', paddingTop: '80px' }}>
         <meta httpEquiv="refresh" content="3" />
         <h1>{ticker}</h1>
-        <p style={{ color: 'var(--v3-text-soft)', marginTop: '20px', fontSize: '17px' }}>
-          Cargando empresa por primera vez…
-        </p>
+        <p style={{ color: '#888', marginTop: '20px' }}>Cargando empresa por primera vez…</p>
       </div>
     );
   }
 
   let analisis = null;
-  let desdeCache = false;
   try {
-    const resultado = await obtenerAnalisis(ticker, empresa);
-    analisis = resultado.analisis;
-    desdeCache = resultado.desdeCache;
+    const r = await obtenerAnalisis(ticker, empresa);
+    analisis = r.analisis;
   } catch (e) {
     console.error('Error análisis:', e.message);
   }
 
   if (!analisis) {
     return (
-      <div className="v3-container" style={{ maxWidth: '700px', textAlign: 'center', paddingTop: '80px' }}>
+      <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center', paddingTop: '80px' }}>
         <meta httpEquiv="refresh" content="3" />
         <h1>{empresa.nombre} ({empresa.ticker})</h1>
-        <p style={{ color: 'var(--v3-text-soft)', marginTop: '20px', fontSize: '17px' }}>
-          Cargando análisis por primera vez…
-        </p>
+        <p style={{ color: '#888', marginTop: '20px' }}>Cargando análisis por primera vez…</p>
       </div>
     );
   }
 
+  // Operaciones de esta empresa
+  const { data: operaciones } = await supabaseAdmin
+    .from('operaciones')
+    .select('*')
+    .eq('ticker', empresa.ticker)
+    .order('fecha_entrada', { ascending: false });
+
+  const abiertas = (operaciones || []).filter((o) => o.estado === 'abierta');
+  const cerradas = (operaciones || []).filter((o) => o.estado === 'cerrada');
+
+  // Artículos relacionados
+  const { data: articulos } = await supabaseAdmin
+    .from('articulos')
+    .select('slug, titulo, tipo, publicado_at')
+    .eq('ticker', empresa.ticker)
+    .order('publicado_at', { ascending: false })
+    .limit(10);
+
+  const senal = analisis.senalEL3;
+  const estado = analisis.estadoEL3;
+
   const canonical = `${BASE_URL}/analisis/${slug}`;
 
-  const schema = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Dataset',
-        name: `Ficha estadística de ${empresa.nombre} (${empresa.ticker})`,
-        description: `Datos históricos de precio, variación y posición en el rango de las últimas 60 sesiones de ${empresa.nombre}.`,
-        url: canonical,
-        creator: { '@type': 'Organization', name: 'Equaty', url: BASE_URL },
-        datePublished: analisis.generado_at,
-        dateModified: analisis.generado_at,
-        license: `${BASE_URL}/terminos`,
-        isAccessibleForFree: true
-      },
-      {
-        '@type': 'FinancialProduct',
-        name: empresa.nombre,
-        identifier: empresa.ticker,
-        category: empresa.sector || undefined,
-        url: canonical
-      },
-      {
-        '@type': 'Article',
-        headline: `Ficha estadística de ${empresa.nombre} (${empresa.ticker})`,
-        description: `Información descriptiva de ${empresa.nombre}`,
-        url: canonical,
-        datePublished: analisis.generado_at,
-        dateModified: analisis.generado_at,
-        author: { '@type': 'Organization', name: 'Equaty' },
-        publisher: { '@type': 'Organization', name: 'Equaty' }
-      }
-    ]
-  };
-
-  const velas = analisis.velasUltimas60 || [];
-  const smis = analisis.smisUltimos60 || [];
-
-  const precioActual = analisis.precioActual;
-  const precio5Atras = velas.length >= 6 ? velas[velas.length - 6].close : precioActual;
-  const variacion5 = precio5Atras ? ((precioActual - precio5Atras) / precio5Atras) * 100 : 0;
-
-  const smis60 = smis.slice(-60);
-  const smisValidos = smis60.filter((v) => v !== null && v !== undefined);
-  const smisOrdenados = [...smisValidos].sort((a, b) => a - b);
-  let percentil = 0;
-  if (smisOrdenados.length > 0) {
-    const menores = smisOrdenados.filter((v) => v < analisis.smiActual).length;
-    percentil = Math.round((menores / smisOrdenados.length) * 100);
-  }
-
-  const situacionActual = situacionDesdeZona(analisis.zona);
-  const consenso = await cargarConsenso(empresa.ticker);
-
-  const ultimas60 = velas.slice(-60);
-  const primerCierre = ultimas60[0]?.close;
-  const ultimoCierre = ultimas60[ultimas60.length - 1]?.close;
-  const variacion60 = primerCierre ? ((ultimoCierre - primerCierre) / primerCierre) * 100 : 0;
-
-  const max60 = ultimas60.length > 0 ? Math.max(...ultimas60.map((v) => v.high)) : null;
-  const min60 = ultimas60.length > 0 ? Math.min(...ultimas60.map((v) => v.low)) : null;
-  const distanciaMax = max60 ? ((precioActual - max60) / max60) * 100 : null;
-  const distanciaMin = min60 ? ((precioActual - min60) / min60) * 100 : null;
-
-  const smi5Atras = smis.length >= 6 ? smis[smis.length - 6] : null;
-  const pendienteIndicador =
-    smi5Atras !== null && smi5Atras !== undefined && smi5Atras !== 0 && analisis.smiActual !== null
-      ? ((analisis.smiActual - smi5Atras) / Math.abs(smi5Atras)) * 100
-      : null;
-
-  const variacionSector60 =
-    analisis.sectorInfo && analisis.sectorInfo.variacionSector60 !== null
-      ? analisis.sectorInfo.variacionSector60
-      : null;
-
-  const proyeccionDiaria = calcularProyeccion(
-    analisis.velasUltimas60,
-    analisis.smisUltimos60,
-    'diario'
-  );
-  const proyeccionSemanal = calcularProyeccion(
-    analisis.velasSemanales,
-    analisis.smisSemanales,
-    'semanal'
-  );
-
-  const veredicto = calcularVeredicto({
-    proyeccionDiaria,
-    proyeccionSemanal,
-    nombreEmpresa: empresa.nombre,
-    precioActual: analisis.precioActual
-  });
-
-  const contexto = await cargarContextoSector(empresa.ticker, empresa.sector);
-
-  const empresasParaActividad = [
-    {
-      ticker: empresa.ticker,
-      nombre: empresa.nombre,
-      sector: empresa.sector,
-      zona: analisis.zona,
-      variacion60
-    }
-  ];
-
-  const estiloAcordeon = {
-    marginTop: '16px',
-    border: '1px solid var(--v3-border)',
-    borderRadius: 'var(--v3-radius-sm)',
-    background: 'var(--v3-bg-soft)'
-  };
-  const estiloSummary = {
-    cursor: 'pointer',
-    padding: '14px 20px',
-    fontWeight: 700,
-    fontSize: '15px',
-    listStyle: 'none'
-  };
-
-
   return (
-    <div className="v3-container">
-      
-      <link rel="canonical" href={canonical} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
-
+    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '0 16px 40px' }}>
       <RegistrarVisita ticker={empresa.ticker} ruta={`/analisis/${slug}`} />
+      <link rel="canonical" href={canonical} />
 
-      <nav
-        aria-label="Migas de pan"
-        style={{ color: 'var(--v3-text-soft)', fontSize: '13px', marginBottom: '12px' }}
-      >
-        <Link href="/" style={{ color: 'var(--v3-text-soft)' }}>Inicio</Link>
-        {' > '}
-        <Link
-          href={empresa.sector ? `/sectores/${slugSector(empresa.sector)}` : '/sectores'}
-          style={{ color: 'var(--v3-text-soft)' }}
-        >
-          {empresa.sector || 'Sector'}
-        </Link>
-        {' > '}
-        <span style={{ color: 'var(--v3-text)' }}>{empresa.nombre}</span>
+      <nav style={{ color: '#888', fontSize: '12px', margin: '16px 0' }}>
+        <Link href="/" style={{ color: '#888' }}>Inicio</Link>
+        {' · '}
+        <span style={{ color: '#e5e5e5' }}>{empresa.nombre}</span>
       </nav>
 
-      <h1 style={{ marginBottom: '4px' }}>{empresa.nombre} ({empresa.ticker})</h1>
+      <h1 style={{ fontSize: '22px', margin: '0 0 4px' }}>
+        {empresa.nombre} <span style={{ color: '#888', fontWeight: 400 }}>({empresa.ticker})</span>
+      </h1>
 
       <div style={{ marginTop: '8px', marginBottom: '8px' }}>
         <WatchlistZona>
@@ -453,191 +164,158 @@ export default async function PaginaEmpresa({ params }) {
         </WatchlistZona>
       </div>
 
-      <p style={{ color: 'var(--v3-text-soft)', fontSize: '13px', marginTop: 0 }}>
+      <p style={{ color: '#888', fontSize: '12px', margin: '0 0 16px' }}>
         {empresa.mercado || 'Mercado no especificado'}
-        {empresa.sector && ` · Sector ${empresa.sector}`}
-        {' · '}Última actualización: {fechaMadrid()}
-        {desdeCache && ' · desde caché'}
+        {empresa.sector && ` · ${empresa.sector}`}
+        {' · '}Actualizado: {fechaMadrid()}
       </p>
 
-      <VeredictoEstadistico veredicto={veredicto} />
-
-      <CardsHorizontes
-        proyeccionDiaria={proyeccionDiaria}
-        proyeccionSemanal={proyeccionSemanal}
-        percentil={percentil}
-        zona={analisis.zona}
-        smiActual={analisis.smiActual}
-        precioActual={precioActual}
-        variacion5={variacion5}
-        variacion60={variacion60}
-        mercado={empresa.mercado}
-      />
-
-      <section className="v3-seccion" style={{ marginTop: '16px' }}>
-        <h2 className="v3-seccion-titulo">Análisis gráfico histórico</h2>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '16px'
-          }}
-        >
-          {proyeccionDiaria?.bandas?.length > 1 && (
-            <div className="v3-card" style={{ padding: '12px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
-                Cono de probabilidad · corto plazo (10 sesiones)
-              </div>
-              <FanChart
-                bandas={proyeccionDiaria.bandas}
-                casos={proyeccionDiaria.casos}
-                precioHoy={proyeccionDiaria.precioHoy}
-                fechaHoy={proyeccionDiaria.fechaHoy}
-                horizonte="sesiones"
-                intro={`Trayectorias de los ${proyeccionDiaria.total} casos históricos similares, todas partiendo del precio actual de ${proyeccionDiaria.precioHoy.toFixed(2)} €. La línea azul discontinua es la mediana de todos ellos día a día. Cada línea fina es un caso real: pulsa su fecha para ver los precios que alcanzó. No es una predicción.`}
-              />
+      {/* Estado de la señal EL 3% */}
+      <section style={{ marginBottom: '24px' }}>
+        <div style={seccionTitle}>Estado de la señal EL 3%</div>
+        {senal ? (
+          <div style={{ ...cardStyle, borderColor: '#22c55e' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <strong style={{ color: '#22c55e', fontSize: '14px' }}>SEÑAL DE COMPRA · {senal.fechaSenal}</strong>
+              <span style={{ fontSize: '11px', color: '#888' }}>
+                SMI {senal.smiAnterior.toFixed(2)} → {senal.smiActual.toFixed(2)}
+              </span>
             </div>
-          )}
+            <p style={{ fontSize: '12px', color: '#aaa', margin: '8px 0 0' }}>
+              Precio de referencia (cierre): {formatoPrecio(senal.precioEntrada)}
+            </p>
+          </div>
+        ) : estado && estado.estado === 'vigilancia' ? (
+          <div style={{ ...cardStyle, borderColor: '#eab308' }}>
+            <strong style={{ color: '#eab308', fontSize: '13px' }}>En vigilancia</strong>
+            <p style={{ fontSize: '12px', color: '#aaa', margin: '6px 0 0' }}>
+              SMI actual: <strong>{estado.smiActual?.toFixed(2)}</strong>
+              {estado.smiAnterior !== null && ` · anterior: ${estado.smiAnterior.toFixed(2)}`}
+              {estado.distanciaUmbral !== null && ` · distancia a -40: ${estado.distanciaUmbral.toFixed(2)}`}
+            </p>
+          </div>
+        ) : (
+          <div style={cardStyle}>
+            <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>
+              Sin señal activa. SMI actual: <strong>{analisis.smiActual?.toFixed(2)}</strong>
+            </p>
+          </div>
+        )}
+      </section>
 
-          {proyeccionSemanal?.bandas?.length > 1 && (
-            <div className="v3-card" style={{ padding: '12px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
-                Cono de probabilidad · largo plazo (10 semanas)
-              </div>
-              <FanChart
-                bandas={proyeccionSemanal.bandas}
-                casos={proyeccionSemanal.casos}
-                precioHoy={proyeccionSemanal.precioHoy}
-                fechaHoy={proyeccionSemanal.fechaHoy}
-                horizonte="semanas"
-                intro={`Las mismas ${proyeccionSemanal.total} situaciones similares, pero mirando lo que ocurrió 10 semanas después. Todas parten del precio actual (${proyeccionSemanal.precioHoy.toFixed(2)} €). No es una predicción.`}
-              />
-            </div>
-          )}
-
-          {proyeccionDiaria?.distribucion?.length > 0 && (
-            <div className="v3-card" style={{ padding: '12px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
-                Distribución de retornos · corto plazo
-              </div>
-              <HistogramaRetornos distribucion={proyeccionDiaria.distribucion} />
-            </div>
-          )}
+      {/* Gráfico */}
+      <section style={{ marginBottom: '24px' }}>
+        <div style={seccionTitle}>Precio y SMI</div>
+        <div style={cardStyle}>
+          <Grafico
+            velas={analisis.velasUltimas60}
+            smis={analisis.smisUltimos60}
+            smiActual={analisis.smiActual}
+            nombreEmpresa={empresa.nombre}
+          />
         </div>
       </section>
 
-      <div className="v3-ficha-grid">
-        <div>
-          <section className="v3-seccion" style={{ marginTop: '20px' }}>
-            <div className="v3-card" style={{ padding: '20px' }}>
-              <div style={{ fontSize: '13px', color: 'var(--v3-text-soft)', marginBottom: '8px' }}>
-                Indicador Equaty · valor {analisis.smiActual?.toFixed(0) ?? '—'}
-              </div>
-              <BarraIndicadorVisual valor={analisis.smiActual} />
-              <p style={{ margin: '12px 0 0 0', fontSize: '11.5px', color: 'var(--v3-text-mute)' }}>
-                Datos históricos descriptivos. No predictivos. No constituyen recomendación de inversión.
-              </p>
-            </div>
-          </section>
+      {/* Operaciones abiertas */}
+      {abiertas.length > 0 && (
+        <section style={{ marginBottom: '24px' }}>
+          <div style={seccionTitle}>Operaciones abiertas en esta empresa</div>
+          <div style={{ ...cardStyle, padding: 0, overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Entrada</th>
+                  <th style={thStyle}>Precio</th>
+                  <th style={thStyle}>Acciones</th>
+                  <th style={thStyle}>Máximo</th>
+                  <th style={thStyle}>Rent. máx.</th>
+                  <th style={thStyle}>SMI señal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {abiertas.map((op) => (
+                  <tr key={op.id}>
+                    <td style={tdStyle}>{op.fecha_entrada}</td>
+                    <td style={tdStyle}>{formatoPrecio(op.precio_entrada)}</td>
+                    <td style={tdStyle}>{op.acciones}</td>
+                    <td style={tdStyle}>{formatoPrecio(op.maximo_alcanzado)}</td>
+                    <td style={{ ...tdStyle, color: Number(op.maximo_rentabilidad) >= 0 ? '#22c55e' : '#ef4444' }}>
+                      {formatoPct(op.maximo_rentabilidad)}
+                    </td>
+                    <td style={tdStyle}>{op.smi_anterior?.toFixed(1)} → {op.smi_actual?.toFixed(1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
-          <section className="v3-seccion">
-            <h2 className="v3-seccion-titulo">Evolución del precio y del indicador Equaty</h2>
-            <Grafico
-              velas={analisis.velasUltimas60}
-              smis={analisis.smisUltimos60}
-              smiActual={analisis.smiActual}
-              nombreEmpresa={empresa.nombre}
-            />
-          </section>
+      {/* Operaciones cerradas */}
+      {cerradas.length > 0 && (
+        <section style={{ marginBottom: '24px' }}>
+          <div style={seccionTitle}>Operaciones cerradas</div>
+          <div style={{ ...cardStyle, padding: 0, overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Compra</th>
+                  <th style={thStyle}>Venta</th>
+                  <th style={thStyle}>Resultado</th>
+                  <th style={thStyle}>Rent. neta</th>
+                  <th style={thStyle}>Máx.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cerradas.map((op) => (
+                  <tr key={op.id}>
+                    <td style={tdStyle}>{op.fecha_entrada} · {formatoPrecio(op.precio_entrada)}</td>
+                    <td style={tdStyle}>{op.fecha_venta} · {formatoPrecio(op.precio_venta)}</td>
+                    <td style={{ ...tdStyle, color: Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444' }}>
+                      {formatoPrecio(op.resultado_neto)}
+                    </td>
+                    <td style={{ ...tdStyle, color: Number(op.rentabilidad_neta) >= 0 ? '#22c55e' : '#ef4444' }}>
+                      {formatoPct(op.rentabilidad_neta)}
+                    </td>
+                    <td style={tdStyle}>{formatoPct(op.maximo_rentabilidad)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
-          <section className="v3-seccion">
-            <h2 className="v3-seccion-titulo">Avisos por email</h2>
-            <p style={{ color: 'var(--v3-text-soft)', fontSize: '14px', marginTop: '-4px' }}>
-              Te avisamos cuando esta empresa cambie de zona en su rango de 60 sesiones. Solo el
-              dato, sin interpretación.
-            </p>
-            <FormularioAlerta empresa={empresa} />
-          </section>
+      {/* Artículos */}
+      {articulos && articulos.length > 0 && (
+        <section style={{ marginBottom: '24px' }}>
+          <div style={seccionTitle}>Publicaciones relacionadas</div>
+          <div style={{ display: 'grid', gap: '6px' }}>
+            {articulos.map((a) => (
+              <Link
+                key={a.slug}
+                href={`/articulos/${a.slug}`}
+                style={{ ...cardStyle, textDecoration: 'none', color: '#e5e5e5', fontSize: '13px', padding: '10px 12px' }}
+              >
+                <strong style={{ fontWeight: 600 }}>{a.titulo}</strong>
+                <div style={{ fontSize: '11px', color: '#666', marginTop: '2px' }}>
+                  {a.tipo} · {a.publicado_at?.slice(0, 10)}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
-          <Comentarios ticker={empresa.ticker} nombreEmpresa={empresa.nombre} />
-
-          {analisis.noticias && analisis.noticias.length > 0 && (
-            <ContextoReciente noticias={analisis.noticias} />
-          )}
-
-          <details style={estiloAcordeon}>
-            <summary style={estiloSummary}>Divulgación regulatoria y metodología</summary>
-            <div style={{ padding: '0 20px 20px 20px', fontSize: '13px', lineHeight: 1.7 }}>
-              <p style={{ marginTop: 0 }}>
-                El contenido de esta página tiene <strong>finalidad exclusivamente estadística e
-                informativa</strong>. No constituye asesoramiento financiero, recomendación de
-                inversión, análisis financiero regulado, oferta ni solicitud de compra o venta de
-                instrumentos financieros. Los datos mostrados se basan en información histórica de
-                mercado y se presentan con carácter descriptivo. No existe capacidad predictiva
-                demostrada: la evolución pasada no garantiza resultados futuros y no permite
-                deducir probabilidades ni resultados futuros. El usuario debe tomar sus propias
-                decisiones de inversión de forma independiente y, en su caso, consultar a un asesor
-                financiero debidamente autorizado.
-              </p>
-              <p>
-                <strong>Metodología.</strong> El indicador Equaty es un oscilador técnico que mide la distancia del precio al punto medio de su
-                rango reciente y la suaviza. Se normaliza entre -100 y +100. Los valores cercanos a
-                +100 indican que el precio se ha movido cerca del extremo superior de su rango
-                reciente, y los cercanos a -100, cerca del extremo inferior. Los cálculos se
-                realizan sobre velas diarias y semanales procedentes de series históricas públicas
-                de mercado. No se utilizan previsiones, probabilidades ni escenarios futuros.
-              </p>
-              <p>
-                <strong>Conflictos de interés.</strong> Equaty es una plataforma de contenido
-                estadístico e informativo. No mantiene posiciones propias en los instrumentos
-                financieros sobre los que publica fichas estadísticas, ni opera en los mercados con
-                la finalidad de beneficiarse de la evolución de dichos instrumentos. No mantiene
-                acuerdos comerciales con los emisores de los instrumentos analizados que pudieran
-                influir en el contenido de las fichas. En caso de que existiera cualquier relación
-                de este tipo, se haría constar de forma expresa y visible. La plataforma puede
-                generar ingresos por publicidad, suscripciones o servicios de datos agregados, sin
-                que estas fuentes condicionen la elaboración del contenido estadístico, que se rige
-                por criterios descriptivos y neutros. El contenido de esta ficha se elabora de
-                forma independiente a las circunstancias personales de cada lector y no constituye
-                asesoramiento financiero personalizado.
-              </p>
-            </div>
-          </details>
+      <section style={{ marginBottom: '24px' }}>
+        <div style={cardStyle}>
+          <p style={{ fontSize: '11px', color: '#666', margin: 0, lineHeight: 1.6 }}>
+            El 3% es una cartera modelo: las operaciones mostradas son registros automáticos basados en la regla del SMI, no recomendaciones de inversión ni órdenes reales de compra o venta. La evolución pasada no garantiza resultados futuros.{' '}
+            <Link href="/metodologia" style={{ color: '#888' }}>Metodología</Link>.
+          </p>
         </div>
+      </section>
 
-        <div>
-          <WatchlistZona>
-            <ActividadFavoritos empresas={empresasParaActividad} modo="compacto" />
-          </WatchlistZona>
-
-          {analisis.velasSemanales && analisis.velasSemanales.length > 0 && (
-            <GraficoSemanal
-              velas={analisis.velasSemanales}
-              smis={analisis.smisSemanales || []}
-              nombreEmpresa={empresa.nombre}
-            />
-          )}
-
-          <ContextoSector
-            tickerActual={empresa.ticker}
-            sector={empresa.sector}
-            ranking={contexto.ranking}
-            cambiosZona={contexto.cambiosZona}
-            extremosAltos={contexto.extremosAltos}
-            extremosBajos={contexto.extremosBajos}
-          />
-
-          <ConsensoComunidad ticker={empresa.ticker} />
-
-          <BotonesCompartir
-            empresa={empresa}
-            analisis={analisis}
-            url={canonical}
-            proyeccionDiaria={proyeccionDiaria}
-            proyeccionSemanal={proyeccionSemanal}
-          />
-        </div>
-      </div>
     </div>
   );
 }
