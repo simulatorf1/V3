@@ -18,6 +18,11 @@ function formatoPct(n) {
   return `${signo}${Number(n).toFixed(2)}%`;
 }
 
+function fechaCorta(fecha) {
+  if (!fecha) return '';
+  return String(fecha).slice(0, 10);
+}
+
 const cardStyle = {
   padding: '12px',
   background: '#1a1a1a',
@@ -386,7 +391,7 @@ export default async function Home() {
                 >
                   <strong style={{ fontWeight: 600 }}>{a.titulo}</strong>
                   <div style={{ fontSize: '11px', color: '#707070', marginTop: '2px' }}>
-                    {a.ticker} · {a.tipo} · {a.publicado_at?.slice(0, 10)}
+                    {a.ticker} · {a.tipo} · {fechaCorta(a.publicado_at)}
                   </div>
                 </Link>
               ))}
