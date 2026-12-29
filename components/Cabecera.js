@@ -50,6 +50,7 @@ export default function Cabecera() {
             padding: '6px 12px',
             background: '#000',
             color: '#fff',
+            border: '1px solid #2a2a2a',
             borderRadius: '6px',
             fontSize: '13px',
             fontWeight: 600,
@@ -64,16 +65,35 @@ export default function Cabecera() {
           onClick={() => setMenuAbierto(!menuAbierto)}
           className="v3-menu-boton"
           aria-label="Abrir menú"
-          style={{ marginLeft: '8px' }}
+          style={{
+            marginLeft: '8px',
+            background: '#1a1a1a',
+            color: '#f5f5f5',
+            border: '1px solid #2a2a2a',
+            borderRadius: '4px',
+            padding: '6px 10px',
+            cursor: 'pointer'
+          }}
         >
           ☰
         </button>
       </div>
 
       {menuAbierto && (
-        <nav className="v3-menu-movil">
+        <nav
+          className="v3-menu-movil"
+          style={{
+            background: '#1a1a1a',
+            borderTop: '1px solid #2a2a2a'
+          }}
+        >
           {enlaces.map((e) => (
-            <Link key={e.href} href={e.href} onClick={() => setMenuAbierto(false)}>
+            <Link
+              key={e.href}
+              href={e.href}
+              onClick={() => setMenuAbierto(false)}
+              style={{ color: '#f5f5f5' }}
+            >
               {e.texto}
             </Link>
           ))}
@@ -82,7 +102,7 @@ export default function Cabecera() {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setMenuAbierto(false)}
-            style={{ color: '#000', fontWeight: 600, textDecoration: 'none' }}
+            style={{ color: '#f5f5f5', fontWeight: 600, textDecoration: 'none' }}
           >
             𝕏 Síguenos
           </a>
