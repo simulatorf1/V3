@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import Buscador from '../components/Buscador';
 
-export const revalidate = 600;
+export const revalidate = 60;
 
 function formatoPrecio(n) {
   if (n === null || n === undefined) return '—';
