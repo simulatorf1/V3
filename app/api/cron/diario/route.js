@@ -20,7 +20,7 @@ export async function GET(request) {
 
   const { data: empresas, error, count } = await supabaseAdmin
     .from('empresas')
-    .select('ticker, nombre, sector, mercado', { count: 'exact' })
+    .select('id, ticker, nombre, sector, mercado', { count: 'exact' })
     .order('ticker', { ascending: true })
     .range(offset, offset + limit - 1);
 
