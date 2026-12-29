@@ -1,7 +1,6 @@
 // app/analisis/[slug]/page.js
 
 import Link from 'next/link';
-import { obtenerOCrearEmpresa, obtenerAnalisis } from '../../../lib/autogenerar';
 import Grafico from '../../../components/Grafico';
 import WatchlistBoton from '../../../components/WatchlistBoton';
 import WatchlistZona from '../../../components/WatchlistZona';
@@ -9,7 +8,6 @@ import RegistrarVisita from '../../../components/RegistrarVisita';
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
 export const revalidate = 3600;
-export const maxDuration = 60;
 
 const BASE_URL = 'https://equaty.es';
 
@@ -44,36 +42,31 @@ async function generateMetadata({ params }) {
   const slug = params.slug;
   const ticker = extraerTicker(slug);
 
-  try {
-    const empresa = await obtenerOCrearEmpresa(ticker);
-    if (!empresa) {
-      return { title: `${ticker} — Ficha` };
-    }
-    const titulo = `${empresa.nombre} (${empresa.ticker}) — Precio, SMI y operaciones`;
-    const descripcion = `Ficha de ${empresa.nombre} (${empresa.ticker}) en Equaty: evolución del precio, indicador SMI, señales de la estrategia EL 3% y operaciones registradas.`;
-    const canonical = `${BASE_URL}/analisis/${slug}`;
+  const { data: empresa } = await supabaseAdmin
+    .from('empresas')
+    .select('ticker, nombre')
+    .eq('ticker', ticker)
+    .maybeSingle();
 
-    return {
-      title: titulo,
+  if (!empresa) return { title: `${ticker} — Ficha` };
+
+  const titulo = `${empresa.nombre} (${empresa.ticker}) — Precio, SMI y operaciones`;
+  const descripcion = `Ficha de ${empresa.nombre} (${empresa.ticker}) en Equaty: evolución del precio, indicador SMI, señales de la estrategia EL 3% y operaciones registradas.`;
+  const canonical = `${BASE_URL}/analisis/${slug}`;
+
+  return {
+    title: titulo,
+    description: descripcion,
+    alternates: { canonical },
+    openGraph: {
+      title: `${titulo} | Equaty`,
       description: descripcion,
-      alternates: { canonical },
-      openGraph: {
-        title: `${titulo} | Equaty`,
-        description: descripcion,
-        url: canonical,
-        siteName: 'Equaty',
-        type: 'article',
-        locale: 'es_ES'
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title: `${titulo} | Equaty`,
-        description: descripcion
-      }
-    };
-  } catch (e) {
-    return { title: `${ticker} — Ficha` };
-  }
+      url: canonical,
+      siteName: 'Equaty',
+      type: 'article',
+      locale: 'es_ES'
+    }
+  };
 }
 
 const cardStyle = { padding: '16px', background: '#111', border: '1px solid #222', borderRadius: '6px' };
@@ -85,42 +78,51 @@ export default async function PaginaEmpresa({ params }) {
   const slug = params.slug;
   const ticker = extraerTicker(slug);
 
-  let empresa = null;
-  try {
-    empresa = await obtenerOCrearEmpresa(ticker);
-  } catch (e) {
-    console.error('Error empresa:', e.message);
-  }
+  // 1. Empresa
+  const { data: empresa } = await supabaseAdmin
+    .from('empresas')
+    .select('*')
+    .eq('ticker', ticker)
+    .maybeSingle();
 
   if (!empresa) {
     return (
-      <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center', paddingTop: '80px' }}>
-        <meta httpEquiv="refresh" content="3" />
+      <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center', padding: '80px 16px' }}>
         <h1>{ticker}</h1>
-        <p style={{ color: '#888', marginTop: '20px' }}>Cargando empresa por primera vez…</p>
+        <p style={{ color: '#888', marginTop: '20px' }}>
+          Esta empresa no está registrada todavía. Búscala en la portada para añadirla.
+        </p>
+        <p style={{ marginTop: '20px' }}>
+          <Link href="/" style={{ color: '#2563eb' }}>← Volver a la portada</Link>
+        </p>
       </div>
     );
   }
 
-  let analisis = null;
-  try {
-    const r = await obtenerAnalisis(ticker, empresa);
-    analisis = r.analisis;
-  } catch (e) {
-    console.error('Error análisis:', e.message);
-  }
+  // 2. Análisis (de la tabla paginas)
+  const { data: pagina } = await supabaseAdmin
+    .from('paginas')
+    .select('*')
+    .eq('ticker', ticker)
+    .maybeSingle();
 
-  if (!analisis) {
+  if (!pagina) {
     return (
-      <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center', paddingTop: '80px' }}>
-        <meta httpEquiv="refresh" content="3" />
+      <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center', padding: '80px 16px' }}>
         <h1>{empresa.nombre} ({empresa.ticker})</h1>
-        <p style={{ color: '#888', marginTop: '20px' }}>Cargando análisis por primera vez…</p>
+        <p style={{ color: '#888', marginTop: '20px' }}>
+          Esta empresa está registrada, pero todavía no tiene datos. Se procesará en el próximo ciclo diario.
+        </p>
+        <p style={{ marginTop: '20px' }}>
+          <Link href="/" style={{ color: '#2563eb' }}>← Volver a la portada</Link>
+        </p>
       </div>
     );
   }
 
-  // Operaciones de esta empresa
+  const analisis = pagina.datos || {};
+
+  // 3. Operaciones
   const { data: operaciones } = await supabaseAdmin
     .from('operaciones')
     .select('*')
@@ -130,7 +132,7 @@ export default async function PaginaEmpresa({ params }) {
   const abiertas = (operaciones || []).filter((o) => o.estado === 'abierta');
   const cerradas = (operaciones || []).filter((o) => o.estado === 'cerrada');
 
-  // Artículos relacionados
+  // 4. Artículos
   const { data: articulos } = await supabaseAdmin
     .from('articulos')
     .select('slug, titulo, tipo, publicado_at')
@@ -140,7 +142,6 @@ export default async function PaginaEmpresa({ params }) {
 
   const senal = analisis.senalEL3;
   const estado = analisis.estadoEL3;
-
   const canonical = `${BASE_URL}/analisis/${slug}`;
 
   return (
@@ -167,10 +168,9 @@ export default async function PaginaEmpresa({ params }) {
       <p style={{ color: '#888', fontSize: '12px', margin: '0 0 16px' }}>
         {empresa.mercado || 'Mercado no especificado'}
         {empresa.sector && ` · ${empresa.sector}`}
-        {' · '}Actualizado: {fechaMadrid()}
+        {' · '}Actualizado: {fechaMadrid(pagina.actualizado_at)}
       </p>
 
-      {/* Estado de la señal EL 3% */}
       <section style={{ marginBottom: '24px' }}>
         <div style={seccionTitle}>Estado de la señal EL 3%</div>
         {senal ? (
@@ -203,23 +203,21 @@ export default async function PaginaEmpresa({ params }) {
         )}
       </section>
 
-      {/* Gráfico */}
       <section style={{ marginBottom: '24px' }}>
         <div style={seccionTitle}>Precio y SMI</div>
         <div style={cardStyle}>
           <Grafico
-            velas={analisis.velasUltimas60}
-            smis={analisis.smisUltimos60}
+            velas={analisis.velasUltimas60 || []}
+            smis={analisis.smisUltimos60 || []}
             smiActual={analisis.smiActual}
             nombreEmpresa={empresa.nombre}
           />
         </div>
       </section>
 
-      {/* Operaciones abiertas */}
       {abiertas.length > 0 && (
         <section style={{ marginBottom: '24px' }}>
-          <div style={seccionTitle}>Operaciones abiertas en esta empresa</div>
+          <div style={seccionTitle}>Operaciones abiertas</div>
           <div style={{ ...cardStyle, padding: 0, overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
@@ -251,7 +249,6 @@ export default async function PaginaEmpresa({ params }) {
         </section>
       )}
 
-      {/* Operaciones cerradas */}
       {cerradas.length > 0 && (
         <section style={{ marginBottom: '24px' }}>
           <div style={seccionTitle}>Operaciones cerradas</div>
@@ -286,7 +283,6 @@ export default async function PaginaEmpresa({ params }) {
         </section>
       )}
 
-      {/* Artículos */}
       {articulos && articulos.length > 0 && (
         <section style={{ marginBottom: '24px' }}>
           <div style={seccionTitle}>Publicaciones relacionadas</div>
@@ -315,7 +311,6 @@ export default async function PaginaEmpresa({ params }) {
           </p>
         </div>
       </section>
-
     </div>
   );
 }
