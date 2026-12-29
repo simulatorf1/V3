@@ -69,16 +69,15 @@ async function generateMetadata({ params }) {
   };
 }
 
-const cardStyle = { padding: '16px', background: '#111', border: '1px solid #222', borderRadius: '6px' };
-const thStyle = { textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid #333', color: '#999', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase' };
-const tdStyle = { padding: '6px 8px', borderBottom: '1px solid #1a1a1a', fontSize: '12px' };
-const seccionTitle = { fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#666', marginBottom: '8px' };
+const cardStyle = { padding: '16px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' };
+const thStyle = { textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #3a3a3a', color: '#a0a0a0', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', background: '#1a1a1a' };
+const tdStyle = { padding: '8px 10px', borderBottom: '1px solid #2a2a2a', fontSize: '13px', color: '#f5f5f5' };
+const seccionTitle = { fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' };
 
 export default async function PaginaEmpresa({ params }) {
   const slug = params.slug;
   const ticker = extraerTicker(slug);
 
-  // 1. Empresa
   const { data: empresa } = await supabaseAdmin
     .from('empresas')
     .select('*')
@@ -89,7 +88,7 @@ export default async function PaginaEmpresa({ params }) {
     return (
       <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center', padding: '80px 16px' }}>
         <h1>{ticker}</h1>
-        <p style={{ color: '#888', marginTop: '20px' }}>
+        <p style={{ color: '#a0a0a0', marginTop: '20px' }}>
           Esta empresa no está registrada todavía. Búscala en la portada para añadirla.
         </p>
         <p style={{ marginTop: '20px' }}>
@@ -99,7 +98,6 @@ export default async function PaginaEmpresa({ params }) {
     );
   }
 
-  // 2. Análisis (de la tabla paginas)
   const { data: pagina } = await supabaseAdmin
     .from('paginas')
     .select('*')
@@ -110,7 +108,7 @@ export default async function PaginaEmpresa({ params }) {
     return (
       <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center', padding: '80px 16px' }}>
         <h1>{empresa.nombre} ({empresa.ticker})</h1>
-        <p style={{ color: '#888', marginTop: '20px' }}>
+        <p style={{ color: '#a0a0a0', marginTop: '20px' }}>
           Esta empresa está registrada, pero todavía no tiene datos. Se procesará en el próximo ciclo diario.
         </p>
         <p style={{ marginTop: '20px' }}>
@@ -122,7 +120,6 @@ export default async function PaginaEmpresa({ params }) {
 
   const analisis = pagina.datos || {};
 
-  // 3. Operaciones
   const { data: operaciones } = await supabaseAdmin
     .from('operaciones')
     .select('*')
@@ -132,7 +129,6 @@ export default async function PaginaEmpresa({ params }) {
   const abiertas = (operaciones || []).filter((o) => o.estado === 'abierta');
   const cerradas = (operaciones || []).filter((o) => o.estado === 'cerrada');
 
-  // 4. Artículos
   const { data: articulos } = await supabaseAdmin
     .from('articulos')
     .select('slug, titulo, tipo, publicado_at')
@@ -149,14 +145,14 @@ export default async function PaginaEmpresa({ params }) {
       <RegistrarVisita ticker={empresa.ticker} ruta={`/analisis/${slug}`} />
       <link rel="canonical" href={canonical} />
 
-      <nav style={{ color: '#888', fontSize: '12px', margin: '16px 0' }}>
-        <Link href="/" style={{ color: '#888' }}>Inicio</Link>
+      <nav style={{ color: '#a0a0a0', fontSize: '12px', margin: '16px 0' }}>
+        <Link href="/" style={{ color: '#a0a0a0' }}>Inicio</Link>
         {' · '}
-        <span style={{ color: '#e5e5e5' }}>{empresa.nombre}</span>
+        <span style={{ color: '#f5f5f5' }}>{empresa.nombre}</span>
       </nav>
 
-      <h1 style={{ fontSize: '22px', margin: '0 0 4px' }}>
-        {empresa.nombre} <span style={{ color: '#888', fontWeight: 400 }}>({empresa.ticker})</span>
+      <h1 style={{ fontSize: '22px', margin: '0 0 4px', color: '#f5f5f5' }}>
+        {empresa.nombre} <span style={{ color: '#a0a0a0', fontWeight: 400 }}>({empresa.ticker})</span>
       </h1>
 
       <div style={{ marginTop: '8px', marginBottom: '8px' }}>
@@ -165,7 +161,7 @@ export default async function PaginaEmpresa({ params }) {
         </WatchlistZona>
       </div>
 
-      <p style={{ color: '#888', fontSize: '12px', margin: '0 0 16px' }}>
+      <p style={{ color: '#a0a0a0', fontSize: '12px', margin: '0 0 16px' }}>
         {empresa.mercado || 'Mercado no especificado'}
         {empresa.sector && ` · ${empresa.sector}`}
         {' · '}Actualizado: {fechaMadrid(pagina.actualizado_at)}
@@ -177,27 +173,27 @@ export default async function PaginaEmpresa({ params }) {
           <div style={{ ...cardStyle, borderColor: '#22c55e' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <strong style={{ color: '#22c55e', fontSize: '14px' }}>SEÑAL DE COMPRA · {senal.fechaSenal}</strong>
-              <span style={{ fontSize: '11px', color: '#888' }}>
+              <span style={{ fontSize: '11px', color: '#a0a0a0' }}>
                 SMI {senal.smiAnterior.toFixed(2)} → {senal.smiActual.toFixed(2)}
               </span>
             </div>
-            <p style={{ fontSize: '12px', color: '#aaa', margin: '8px 0 0' }}>
+            <p style={{ fontSize: '12px', color: '#a0a0a0', margin: '8px 0 0' }}>
               Precio de referencia (cierre): {formatoPrecio(senal.precioEntrada)}
             </p>
           </div>
         ) : estado && estado.estado === 'vigilancia' ? (
           <div style={{ ...cardStyle, borderColor: '#eab308' }}>
             <strong style={{ color: '#eab308', fontSize: '13px' }}>En vigilancia</strong>
-            <p style={{ fontSize: '12px', color: '#aaa', margin: '6px 0 0' }}>
-              SMI actual: <strong>{estado.smiActual?.toFixed(2)}</strong>
+            <p style={{ fontSize: '12px', color: '#a0a0a0', margin: '6px 0 0' }}>
+              SMI actual: <strong style={{ color: '#f5f5f5' }}>{estado.smiActual?.toFixed(2)}</strong>
               {estado.smiAnterior !== null && ` · anterior: ${estado.smiAnterior.toFixed(2)}`}
               {estado.distanciaUmbral !== null && ` · distancia a -40: ${estado.distanciaUmbral.toFixed(2)}`}
             </p>
           </div>
         ) : (
           <div style={cardStyle}>
-            <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>
-              Sin señal activa. SMI actual: <strong>{analisis.smiActual?.toFixed(2)}</strong>
+            <p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>
+              Sin señal activa. SMI actual: <strong style={{ color: '#f5f5f5' }}>{analisis.smiActual?.toFixed(2)}</strong>
             </p>
           </div>
         )}
@@ -291,10 +287,10 @@ export default async function PaginaEmpresa({ params }) {
               <Link
                 key={a.slug}
                 href={`/articulos/${a.slug}`}
-                style={{ ...cardStyle, textDecoration: 'none', color: '#e5e5e5', fontSize: '13px', padding: '10px 12px' }}
+                style={{ ...cardStyle, textDecoration: 'none', color: '#f5f5f5', fontSize: '13px', padding: '10px 12px' }}
               >
                 <strong style={{ fontWeight: 600 }}>{a.titulo}</strong>
-                <div style={{ fontSize: '11px', color: '#666', marginTop: '2px' }}>
+                <div style={{ fontSize: '11px', color: '#707070', marginTop: '2px' }}>
                   {a.tipo} · {a.publicado_at?.slice(0, 10)}
                 </div>
               </Link>
@@ -305,9 +301,9 @@ export default async function PaginaEmpresa({ params }) {
 
       <section style={{ marginBottom: '24px' }}>
         <div style={cardStyle}>
-          <p style={{ fontSize: '11px', color: '#666', margin: 0, lineHeight: 1.6 }}>
+          <p style={{ fontSize: '11px', color: '#707070', margin: 0, lineHeight: 1.6 }}>
             El 3% es una cartera modelo: las operaciones mostradas son registros automáticos basados en la regla del SMI, no recomendaciones de inversión ni órdenes reales de compra o venta. La evolución pasada no garantiza resultados futuros.{' '}
-            <Link href="/metodologia" style={{ color: '#888' }}>Metodología</Link>.
+            <Link href="/metodologia" style={{ color: '#a0a0a0' }}>Metodología</Link>.
           </p>
         </div>
       </section>
