@@ -35,12 +35,12 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0a0a0a', color: '#e5e5e5', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-      <form onSubmit={onSubmit} style={{ width: '100%', maxWidth: '360px', background: '#111', border: '1px solid #333', borderRadius: '8px', padding: '24px' }}>
-        <h1 style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 4px' }}>Administración</h1>
-        <p style={{ fontSize: '12px', color: '#888', margin: '0 0 20px' }}>EL 3% · Acceso privado</p>
+    <div style={{ minHeight: '100vh', background: '#0a0a0a', color: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
+      <form onSubmit={onSubmit} style={{ width: '100%', maxWidth: '360px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '8px', padding: '24px' }}>
+        <h1 style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 4px', color: '#f5f5f5' }}>Administración</h1>
+        <p style={{ fontSize: '12px', color: '#a0a0a0', margin: '0 0 20px' }}>EL 3% · Acceso privado</p>
 
-        <label style={{ display: 'block', fontSize: '12px', color: '#aaa', marginBottom: '6px' }}>
+        <label style={{ display: 'block', fontSize: '12px', color: '#a0a0a0', marginBottom: '6px' }}>
           Contraseña
           <input
             type="password"
@@ -48,7 +48,7 @@ export default function AdminLoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             autoFocus
             autoComplete="current-password"
-            style={{ width: '100%', padding: '10px', marginTop: '6px', background: '#0a0a0a', border: '1px solid #333', borderRadius: '4px', color: '#e5e5e5', fontSize: '14px', boxSizing: 'border-box' }}
+            style={{ width: '100%', padding: '10px', marginTop: '6px', background: '#0a0a0a', border: '1px solid #3a3a3a', borderRadius: '4px', color: '#f5f5f5', fontSize: '14px', boxSizing: 'border-box' }}
           />
         </label>
 
