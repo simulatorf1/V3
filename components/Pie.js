@@ -17,9 +17,9 @@ export default function Pie() {
         {/* Bloque X */}
         <div
           style={{
-            background: '#f0f4ff',
-            border: '1px solid #c7d9ff',
-            borderRadius: 'var(--v3-radius-sm)',
+            background: '#1a1a1a',
+            border: '1px solid #2a2a2a',
+            borderRadius: '6px',
             padding: '16px 20px',
             marginBottom: '28px',
             display: 'flex',
@@ -30,12 +30,12 @@ export default function Pie() {
           }}
         >
           <div>
-            <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '2px' }}>
+            <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '2px', color: '#f5f5f5' }}>
               Síguenos en X
             </div>
-            <div style={{ color: 'var(--v3-text-soft)', fontSize: '13px' }}>
+            <div style={{ color: '#a0a0a0', fontSize: '13px' }}>
               Datos y estadísticas en{' '}
-              <strong style={{ color: '#0b5fff' }}>@Equaty_web</strong>
+              <strong style={{ color: '#60a5fa' }}>@Equaty_web</strong>
             </div>
           </div>
           <a
@@ -49,6 +49,7 @@ export default function Pie() {
               padding: '10px 18px',
               background: '#000',
               color: '#fff',
+              border: '1px solid #2a2a2a',
               borderRadius: '6px',
               fontSize: '14px',
               fontWeight: 600,
@@ -73,7 +74,7 @@ export default function Pie() {
             textAlign: 'center',
             lineHeight: '1.6',
             fontSize: '12px',
-            color: 'var(--v3-text-mute)',
+            color: '#707070',
             margin: 0
           }}
         >
