@@ -16,6 +16,14 @@ function formatoPct(n) {
   return `${signo}${Number(n).toFixed(2)}%`;
 }
 
+function gananciaMaxPosterior(op) {
+  if (!op.maximo_posterior || !op.acciones || !op.precio_entrada) return null;
+  const importeCompra = Number(op.acciones) * Number(op.precio_entrada);
+  const importeVentaMax = Number(op.acciones) * Number(op.maximo_posterior);
+  const comisiones = Number(op.comision_compra || 0) + Number(op.comision_venta || 0);
+  return importeVentaMax - importeCompra - comisiones;
+}
+
 const cardStyle = { padding: '16px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' };
 const thStyle = { textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #3a3a3a', color: '#a0a0a0', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', background: '#1a1a1a' };
 const tdStyle = { padding: '8px 10px', borderBottom: '1px solid #2a2a2a', fontSize: '13px', color: '#f5f5f5' };
@@ -55,14 +63,16 @@ export default async function PosicionesPage() {
     const ganadoras = ops.filter((o) => Number(o.resultado_neto) > 0).length;
     const perdedoras = ops.filter((o) => Number(o.resultado_neto) < 0).length;
     const beneficioNeto = ops.reduce((a, o) => a + Number(o.resultado_neto || 0), 0);
+    const beneficioMax = ops.reduce((a, o) => a + (gananciaMaxPosterior(o) || 0), 0);
     const capital = ops.reduce((a, o) => a + Number(o.capital || 0), 0);
     const rentabilidad = capital > 0 ? (beneficioNeto / capital) * 100 : 0;
-    return { cerradas: ops.length, ganadoras, perdedoras, beneficioNeto, rentabilidad };
+    return { cerradas: ops.length, ganadoras, perdedoras, beneficioNeto, beneficioMax, rentabilidad };
   }
 
   const totalCerradas = (cerradas || []).length;
   const totalGanadoras = (cerradas || []).filter((o) => Number(o.resultado_neto) > 0).length;
   const totalBeneficio = (cerradas || []).reduce((a, o) => a + Number(o.resultado_neto || 0), 0);
+  const totalBeneficioMax = (cerradas || []).reduce((a, o) => a + (gananciaMaxPosterior(o) || 0), 0);
   const totalCapital = (cerradas || []).reduce((a, o) => a + Number(o.capital || 0), 0);
   const totalRentabilidad = totalCapital > 0 ? (totalBeneficio / totalCapital) * 100 : 0;
   const porcentajeAcierto = totalCerradas > 0 ? (totalGanadoras / totalCerradas) * 100 : 0;
@@ -86,8 +96,12 @@ export default async function PosicionesPage() {
             <div style={{ fontSize: '20px', fontWeight: 800, color: '#f5f5f5' }}>{porcentajeAcierto.toFixed(1)}%</div>
           </div>
           <div style={cardStyle}>
-            <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Beneficio neto</div>
+            <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Ganancia 3%</div>
             <div style={{ fontSize: '20px', fontWeight: 800, color: totalBeneficio >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(totalBeneficio)}</div>
+          </div>
+          <div style={cardStyle}>
+            <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Ganancia máx. posible</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: '#eab308' }}>{formatoPrecio(totalBeneficioMax)}</div>
           </div>
           <div style={cardStyle}>
             <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Rentabilidad</div>
@@ -194,8 +208,12 @@ export default async function PosicionesPage() {
                 <div style={{ fontSize: '18px', fontWeight: 800, color: '#ef4444' }}>{r.perdedoras}</div>
               </div>
               <div style={cardStyle}>
-                <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', marginBottom: '4px' }}>Beneficio</div>
+                <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', marginBottom: '4px' }}>Ganancia 3%</div>
                 <div style={{ fontSize: '18px', fontWeight: 800, color: r.beneficioNeto >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(r.beneficioNeto)}</div>
+              </div>
+              <div style={cardStyle}>
+                <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', marginBottom: '4px' }}>Ganancia máx.</div>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: '#eab308' }}>{formatoPrecio(r.beneficioMax)}</div>
               </div>
               <div style={cardStyle}>
                 <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', marginBottom: '4px' }}>Rentabilidad</div>
@@ -208,21 +226,17 @@ export default async function PosicionesPage() {
                   <tr>
                     <th style={thStyle}>Empresa</th>
                     <th style={thStyle}>Compra</th>
-                    <th style={thStyle}>Venta</th>
-                    <th style={thStyle}>Resultado</th>
-                    <th style={thStyle}>Rent. neta</th>
+                    <th style={thStyle}>Venta 3%</th>
+                    <th style={thStyle}>Ganancia 3%</th>
                     <th style={thStyle}>Máx. posterior</th>
-                    <th style={thStyle}>Rent. máx. post.</th>
+                    <th style={thStyle}>Ganancia máx.</th>
                     <th style={thStyle}>Diferencia</th>
                   </tr>
                 </thead>
                 <tbody>
                   {ops.map((op) => {
-                    const maxPost = Number(op.maximo_posterior) || null;
-                    const rentMaxPost = Number(op.rentabilidad_max_posterior) || null;
-                    const dif = maxPost && op.precio_venta
-                      ? ((maxPost - Number(op.precio_venta)) / Number(op.precio_venta)) * 100
-                      : null;
+                    const ganMax = gananciaMaxPosterior(op);
+                    const dif = ganMax !== null ? ganMax - Number(op.resultado_neto || 0) : null;
                     return (
                       <tr key={op.id}>
                         <td style={tdStyle}>
@@ -233,14 +247,19 @@ export default async function PosicionesPage() {
                         </td>
                         <td style={tdStyle}>{op.fecha_entrada} · {formatoPrecio(op.precio_entrada)}</td>
                         <td style={tdStyle}>{op.fecha_venta} · {formatoPrecio(op.precio_venta)}</td>
-                        <td style={{ ...tdStyle, color: Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(op.resultado_neto)}</td>
-                        <td style={{ ...tdStyle, color: Number(op.rentabilidad_neta) >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPct(op.rentabilidad_neta)}</td>
-                        <td style={tdStyle}>{maxPost ? formatoPrecio(maxPost) : '—'}</td>
-                        <td style={{ ...tdStyle, color: rentMaxPost !== null ? (rentMaxPost >= 0 ? '#22c55e' : '#ef4444') : '#707070' }}>
-                          {rentMaxPost !== null ? formatoPct(rentMaxPost) : '—'}
+                        <td style={{ ...tdStyle, color: Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444', fontWeight: 600 }}>
+                          {formatoPrecio(op.resultado_neto)}
+                          <div style={{ fontSize: '10px', color: '#707070', fontWeight: 400 }}>{formatoPct(op.rentabilidad_neta)}</div>
                         </td>
-                        <td style={{ ...tdStyle, color: dif !== null ? (dif > 0 ? '#eab308' : '#707070') : '#707070' }}>
-                          {dif !== null ? `${dif > 0 ? '+' : ''}${dif.toFixed(2)}%` : '—'}
+                        <td style={tdStyle}>{op.maximo_posterior ? formatoPrecio(op.maximo_posterior) : '—'}</td>
+                        <td style={{ ...tdStyle, color: ganMax !== null ? (ganMax >= 0 ? '#eab308' : '#ef4444') : '#707070' }}>
+                          {ganMax !== null ? formatoPrecio(ganMax) : '—'}
+                          {op.rentabilidad_max_posterior !== null && op.rentabilidad_max_posterior !== undefined && (
+                            <div style={{ fontSize: '10px', color: '#707070' }}>{formatoPct(op.rentabilidad_max_posterior)}</div>
+                          )}
+                        </td>
+                        <td style={{ ...tdStyle, color: dif !== null && dif > 0 ? '#eab308' : '#707070' }}>
+                          {dif !== null ? formatoPrecio(dif) : '—'}
                         </td>
                       </tr>
                     );
@@ -249,7 +268,9 @@ export default async function PosicionesPage() {
               </table>
             </div>
             <p style={{ fontSize: '11px', color: '#707070', marginTop: '8px', lineHeight: 1.5 }}>
-              El «máx. posterior» muestra hasta dónde subió la acción después de vender al 3%. Es un dato retrospectivo: refleja lo que habríamos ganado si hubiéramos aguantado, pero no representa un precio que pudiéramos haber anticipado. Lo mostramos para ser transparentes: a veces la estrategia se deja dinero en la mesa.
+              <strong style={{ color: '#a0a0a0' }}>Ganancia 3%:</strong> resultado neto real de la operación (venta al 3% menos comisiones).{' '}
+              <strong style={{ color: '#a0a0a0' }}>Ganancia máx.:</strong> lo que habríamos ganado si hubiéramos aguantado hasta el máximo posterior al cierre. Es un dato retrospectivo: refleja lo que habríamos ganado, pero no un precio que pudiéramos haber anticipado.{' '}
+              <strong style={{ color: '#a0a0a0' }}>Diferencia:</strong> cuánto dejamos en la mesa por vender al 3%.
             </p>
           </section>
         );
