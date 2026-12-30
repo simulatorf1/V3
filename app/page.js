@@ -4,6 +4,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import Buscador from '../components/Buscador';
+import TablaCartera from '../components/TablaCartera';
+import TablaCerradas from '../components/TablaCerradas';
 
 export const revalidate = 60;
 
@@ -12,8 +14,6 @@ function formatoPct(n) { if (n === null || n === undefined) return '—'; const 
 function fechaCorta(f) { if (!f) return ''; return String(f).slice(0, 10); }
 
 const cardStyle = { padding: '12px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' };
-const thStyle = { textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #3a3a3a', color: '#a0a0a0', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', background: '#1a1a1a', whiteSpace: 'nowrap' };
-const tdStyle = { padding: '8px 10px', borderBottom: '1px solid #2a2a2a', fontSize: '13px', color: '#f5f5f5' };
 const seccionTitle = { fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' };
 
 async function cargarDatos() {
@@ -79,130 +79,6 @@ async function cargarDatos() {
   };
 }
 
-// Componente cliente para la tabla de cartera con búsqueda y scroll
-function TablaCartera({ abiertas, mapaEmpresas }) {
-  const { useState } = require('react');
-  const [filtro, setFiltro] = useState('');
-  const filtradas = abiertas.filter((op) => {
-    const nombre = (mapaEmpresas[op.ticker] || op.ticker).toLowerCase();
-    return nombre.includes(filtro.toLowerCase()) || op.ticker.toLowerCase().includes(filtro.toLowerCase());
-  });
-
-  return (
-    <div>
-      <div style={{ marginBottom: '8px' }}>
-        <input
-          type="text"
-          placeholder="Filtrar por empresa…"
-          value={filtro}
-          onChange={(e) => setFiltro(e.target.value)}
-          style={{ width: '100%', padding: '8px 12px', background: '#0a0a0a', border: '1px solid #3a3a3a', borderRadius: '6px', color: '#f5f5f5', fontSize: '13px' }}
-        />
-      </div>
-      <div style={{ ...cardStyle, overflowX: 'auto', overflowY: 'auto', padding: 0, maxHeight: '400px' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
-            <tr>
-              <th style={thStyle}>Empresa</th>
-              <th style={thStyle}>Fecha entrada</th>
-              <th style={thStyle}>Precio entrada</th>
-              <th style={thStyle}>Acciones</th>
-              <th style={thStyle}>Máximo alcanzado</th>
-              <th style={thStyle}>Precio actual</th>
-              <th style={thStyle}>Rentabilidad actual</th>
-              <th style={thStyle}>Precio objetivo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtradas.map((op) => {
-              const precioActual = op.maximo_alcanzado;
-              const acciones = Number(op.acciones);
-              const pe = Number(op.precio_entrada);
-              const comC = Number(op.comision_compra || 6);
-              const importe = acciones * precioActual;
-              const neto = importe - acciones * pe - comC - 6;
-              const rentPct = (neto / (acciones * pe + comC)) * 100;
-              return (
-                <tr key={op.id}>
-                  <td style={tdStyle}>
-                    <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', fontWeight: 600 }}>{mapaEmpresas[op.ticker] || op.ticker}</Link>
-                    <div style={{ fontSize: '10px', color: '#707070' }}>{op.ticker}</div>
-                  </td>
-                  <td style={tdStyle}>{op.fecha_entrada}</td>
-                  <td style={tdStyle}>{formatoPrecio(op.precio_entrada)}</td>
-                  <td style={tdStyle}>{op.acciones}</td>
-                  <td style={tdStyle}>{formatoPrecio(op.maximo_alcanzado)}</td>
-                  <td style={tdStyle}>{formatoPrecio(precioActual)}</td>
-                  <td style={{ ...tdStyle, color: neto >= 0 ? '#22c55e' : '#ef4444' }}>
-                    {formatoPrecio(neto)} <span style={{ fontSize: '10px', color: '#707070' }}>({formatoPct(rentPct)})</span>
-                  </td>
-                  <td style={{ ...tdStyle, color: '#eab308' }}>{formatoPrecio(op.precioObjetivo)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function TablaCerradas({ cerradas, mapaEmpresas }) {
-  const { useState } = require('react');
-  const [filtro, setFiltro] = useState('');
-  const filtradas = cerradas.filter((op) => {
-    const nombre = (mapaEmpresas[op.ticker] || op.ticker).toLowerCase();
-    return nombre.includes(filtro.toLowerCase()) || op.ticker.toLowerCase().includes(filtro.toLowerCase());
-  });
-
-  return (
-    <div>
-      <div style={{ marginBottom: '8px' }}>
-        <input
-          type="text"
-          placeholder="Filtrar por empresa…"
-          value={filtro}
-          onChange={(e) => setFiltro(e.target.value)}
-          style={{ width: '100%', padding: '8px 12px', background: '#0a0a0a', border: '1px solid #3a3a3a', borderRadius: '6px', color: '#f5f5f5', fontSize: '13px' }}
-        />
-      </div>
-      <div style={{ ...cardStyle, overflowX: 'auto', overflowY: 'auto', padding: 0, maxHeight: '400px' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
-            <tr>
-              <th style={thStyle}>Empresa</th>
-              <th style={thStyle}>Fecha compra</th>
-              <th style={thStyle}>Precio compra</th>
-              <th style={thStyle}>Fecha venta</th>
-              <th style={thStyle}>Precio venta</th>
-              <th style={thStyle}>Comisiones</th>
-              <th style={thStyle}>Resultado</th>
-              <th style={thStyle}>Rentabilidad neta</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtradas.map((op) => (
-              <tr key={op.id}>
-                <td style={tdStyle}>
-                  <Link href={`/analisis/${op.ticker.toLowerCase()}`} style={{ color: '#f5f5f5', fontWeight: 600 }}>{mapaEmpresas[op.ticker] || op.ticker}</Link>
-                  <div style={{ fontSize: '10px', color: '#707070' }}>{op.ticker}</div>
-                </td>
-                <td style={tdStyle}>{op.fecha_entrada}</td>
-                <td style={tdStyle}>{formatoPrecio(op.precio_entrada)}</td>
-                <td style={tdStyle}>{op.fecha_venta}</td>
-                <td style={tdStyle}>{formatoPrecio(op.precio_venta)}</td>
-                <td style={tdStyle}>{formatoPrecio(Number(op.comision_compra) + Number(op.comision_venta))}</td>
-                <td style={{ ...tdStyle, color: Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444', fontWeight: 600 }}>{formatoPrecio(op.resultado_neto)}</td>
-                <td style={{ ...tdStyle, color: Number(op.rentabilidad_neta) >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPct(op.rentabilidad_neta)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 export default async function Home() {
   const datos = await cargarDatos();
 
@@ -223,7 +99,6 @@ export default async function Home() {
           <strong style={{ color: '#f5f5f5' }}>Cartera modelo privada.</strong> Esta web documenta las operaciones de una estrategia propia. No es una recomendación de inversión, no operamos con dinero de terceros y no estamos supervisados por la CNMV. La evolución pasada no garantiza resultados futuros.
         </div>
 
-        {/* ACTUALIZACIONES DE NUESTRA CARTERA */}
         {datos.articulos.length > 0 && (
           <section style={{ marginTop: '24px' }}>
             <div style={seccionTitle}>Actualizaciones de nuestra cartera</div>
@@ -238,7 +113,6 @@ export default async function Home() {
           </section>
         )}
 
-        {/* EMPRESAS COMPRADAS HOY */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Empresas compradas hoy {datos.fechaUltima ? `· ${datos.fechaUltima}` : ''}</div>
           {datos.senalesUltimoDia.length === 0 ? (
@@ -258,7 +132,6 @@ export default async function Home() {
           )}
         </section>
 
-        {/* NUESTRA CARTERA ACTUAL */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Nuestra cartera actual ({datos.abiertas.length})</div>
           {datos.abiertas.length === 0 ? (
@@ -268,7 +141,6 @@ export default async function Home() {
           )}
         </section>
 
-        {/* EN VIGILANCIA */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>En vigilancia</div>
           <p style={{ fontSize: '12px', color: '#707070', margin: '0 0 10px', lineHeight: 1.5 }}>
@@ -289,7 +161,6 @@ export default async function Home() {
           )}
         </section>
 
-        {/* OPERACIONES CERRADAS ESTE MES */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Operaciones cerradas en este mes ({datos.cerradasMes.length})</div>
           {datos.cerradasMes.length === 0 ? (
