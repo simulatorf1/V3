@@ -1,7 +1,7 @@
 // app/analisis/[slug]/page.js
 
 import Link from 'next/link';
-import Grafico from '../../../components/Grafico';
+import GraficoConGemelos from '../../../components/GraficoConGemelos';
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
 export const revalidate = 3600;
@@ -100,14 +100,11 @@ export default async function PaginaEmpresa({ params }) {
       {/* Gráfico */}
       <section style={{ marginBottom: '24px' }}>
         <div style={seccionTitle}>Precio y SMI (último año)</div>
-        <div style={cardStyle}>
-          <Grafico
-            velas={analisis.velasUltimas60 || []}
-            smis={analisis.smisUltimos60 || []}
-            smiActual={analisis.smiActual}
-            nombreEmpresa={empresa.nombre}
-          />
-        </div>
+        <GraficoConGemelos
+          velas={analisis.velasUltimas60 || []}
+          smis={analisis.smisUltimos60 || []}
+          nombreEmpresa={empresa.nombre}
+        />
       </section>
 
       {/* Resumen de resultados */}
