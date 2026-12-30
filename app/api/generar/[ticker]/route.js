@@ -38,4 +38,4 @@ export async function GET(request, { params }) {
     return Response.json({ error: err.message }, { status: 500 });
   }
 }
-```
+
