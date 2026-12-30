@@ -1,16 +1,26 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 export default function SuscripcionesPage() {
+  const searchParams = useSearchParams();
+  const estado = searchParams?.get('estado');
   const [email, setEmail] = useState('');
   const [frecuencia, setFrecuencia] = useState('diario');
   const [mensaje, setMensaje] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
+  useEffect(() => {
+    if (estado === 'confirmado') setMensaje('✅ Suscripción confirmada. Ya recibirás los avisos.');
+    else if (estado === 'baja') setMensaje('Has sido dado de baja correctamente.');
+    else if (estado === 'invalido' || estado === 'error') setMensaje('❌ El enlace no es válido o ha expirado.');
+  }, [estado]);
+
   async function suscribir(e) {
     e.preventDefault();
     setEnviando(true);
+    setMensaje(null);
     try {
       const r = await fetch('/api/suscripciones/crear', {
         method: 'POST',
@@ -18,8 +28,10 @@ export default function SuscripcionesPage() {
         body: JSON.stringify({ email, frecuencia })
       });
       const d = await r.json();
-      if (r.ok) { setMensaje('Suscripción guardada. Próximamente recibirás el resumen.'); setEmail(''); }
-      else setMensaje(d.error || 'Error');
+      if (r.ok) {
+        setMensaje('✅ Te hemos enviado un correo de confirmación. Revisa tu bandeja de entrada y pulsa el enlace.');
+        setEmail('');
+      } else setMensaje(d.error || 'Error');
     } catch (err) { setMensaje('Error de red'); }
     setEnviando(false);
   }
@@ -43,7 +55,7 @@ export default function SuscripcionesPage() {
           </select>
         </label>
         <button type="submit" disabled={enviando} style={{ width: '100%', padding: '10px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '14px', fontWeight: 600, cursor: enviando ? 'wait' : 'pointer' }}>{enviando ? 'Enviando…' : 'Suscribirme'}</button>
-        {mensaje && <p style={{ marginTop: '12px', fontSize: '12px', color: '#22c55e' }}>{mensaje}</p>}
+        {mensaje && <p style={{ marginTop: '12px', fontSize: '12px', color: mensaje.startsWith('✅') ? '#22c55e' : '#ef4444', lineHeight: 1.5 }}>{mensaje}</p>}
       </form>
     </div>
   );
