@@ -6,6 +6,7 @@ import { supabaseAdmin } from '../lib/supabaseAdmin';
 import Buscador from '../components/Buscador';
 import TablaCartera from '../components/TablaCartera';
 import TablaCerradas from '../components/TablaCerradas';
+import EstrellaFavorito from '../components/EstrellaFavorito';
 
 export const revalidate = 60;
 
@@ -21,7 +22,7 @@ async function cargarDatos() {
     supabaseAdmin.from('senales').select('*').order('fecha', { ascending: false }).limit(50),
     supabaseAdmin.from('operaciones').select('*').eq('estado', 'abierta').order('fecha_entrada', { ascending: false }),
     supabaseAdmin.from('operaciones').select('*').eq('estado', 'cerrada').order('fecha_venta', { ascending: false }),
-    supabaseAdmin.from('articulos').select('slug, titulo, ticker, tipo, publicado_at').order('publicado_at', { ascending: false }).limit(10),
+    supabaseAdmin.from('articulos').select('slug, titulo, ticker, tipo, publicado_at').order('publicado_at', { ascending: false }).limit(20),
     supabaseAdmin.from('empresas').select('ticker, nombre'),
     supabaseAdmin.from('paginas').select('ticker, smi_actual, smi_ultimos_3, precio_actual, datos, actualizado_at').order('smi_actual', { ascending: true }).limit(100)
   ]);
@@ -44,22 +45,26 @@ async function cargarDatos() {
   const mesActual = new Date().toISOString().slice(0, 7);
   const cerradasMes = cerradas.filter((op) => (op.fecha_venta || '').startsWith(mesActual));
 
-  const ganadorasMes = cerradasMes.filter((op) => Number(op.resultado_neto) > 0).length;
-  const perdedorasMes = cerradasMes.filter((op) => Number(op.resultado_neto) < 0).length;
   const beneficioNetoMes = cerradasMes.reduce((a, op) => a + Number(op.resultado_neto || 0), 0);
-  const capitalMes = cerradasMes.reduce((a, op) => a + Number(op.capital || 0), 0);
-  const rentabilidadMes = capitalMes > 0 ? (beneficioNetoMes / capitalMes) * 100 : 0;
 
+  // HOY: ventas y compras de hoy
+  const hoy = new Date().toISOString().slice(0, 10);
+  const comprasHoy = (abiertasRes.data || []).filter((op) => op.fecha_entrada === hoy);
+  const ventasHoy = cerradas.filter((op) => op.fecha_venta === hoy);
+  const beneficioHoy = ventasHoy.reduce((a, op) => a + Number(op.resultado_neto || 0), 0);
+  const articulosHoy = (articulosRes.data || []).filter((a) => String(a.publicado_at || '').startsWith(hoy));
+
+  // Precio objetivo
   const abiertasConObjetivo = (abiertasRes.data || []).map((op) => {
     const acciones = Number(op.acciones);
-    const precioEntrada = Number(op.precio_entrada);
-    const comisionCompra = Number(op.comision_compra || 6);
-    const importeCompra = acciones * precioEntrada;
-    const denom = importeCompra + comisionCompra;
-    let P = (0.03 * denom + importeCompra + comisionCompra) / acciones;
+    const pe = Number(op.precio_entrada);
+    const comC = Number(op.comision_compra || 6);
+    const importeCompra = acciones * pe;
+    const denom = importeCompra + comC;
+    let P = (0.03 * denom + importeCompra + comC) / acciones;
     for (let i = 0; i < 3; i++) {
-      const comVenta = 6 + acciones * P * 0.0001;
-      P = (0.03 * denom + importeCompra + comisionCompra + comVenta) / acciones;
+      const comV = 6 + acciones * P * 0.0001;
+      P = (0.03 * denom + importeCompra + comC + comV) / acciones;
     }
     return { ...op, precioObjetivo: P };
   });
@@ -69,18 +74,16 @@ async function cargarDatos() {
       ticker: s.ticker, nombre: mapaEmpresas[s.ticker] || s.ticker,
       fecha: s.fecha, smiAnterior: s.smi_anterior, smiActual: s.smi_actual, precio: s.precio_cierre
     })),
-    fechaUltima,
-    abiertas: abiertasConObjetivo,
-    cerradasMes,
-    articulos: articulosRes.data || [],
-    vigilancia,
-    resultadosMes: { mes: mesActual, cerradas: cerradasMes.length, ganadoras: ganadorasMes, perdedoras: perdedorasMes, beneficioNeto: beneficioNetoMes, rentabilidad: rentabilidadMes },
-    mapaEmpresas
+    fechaUltima, abiertas: abiertasConObjetivo, cerradasMes,
+    articulos: articulosRes.data || [], vigilancia,
+    mapaEmpresas,
+    hoy: { comprasHoy, ventasHoy, beneficioHoy, articulosHoy, abiertasCount: (abiertasRes.data || []).length, beneficioNetoMes }
   };
 }
 
 export default async function Home() {
   const datos = await cargarDatos();
+  const hoy = datos.hoy;
 
   return (
     <div style={{ minHeight: '100vh', paddingBottom: '40px' }}>
@@ -95,10 +98,74 @@ export default async function Home() {
           <Suspense fallback={<div style={{ height: '44px' }} />}><Buscador /></Suspense>
         </div>
 
+        {/* Accesos destacados */}
+        <div style={{ marginTop: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <Link href="/posiciones" style={{ flex: '1 1 140px', textAlign: 'center', padding: '10px 14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px', color: '#f5f5f5', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>Cartera</Link>
+          <Link href="/historico" style={{ flex: '1 1 140px', textAlign: 'center', padding: '10px 14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px', color: '#f5f5f5', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>Histórico</Link>
+          <Link href="/metodologia" style={{ flex: '1 1 140px', textAlign: 'center', padding: '10px 14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px', color: '#f5f5f5', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>Metodología</Link>
+        </div>
+
+        {/* Aviso legal */}
         <div style={{ marginTop: '12px', padding: '10px 14px', background: '#1a1a1a', border: '1px solid #3a3a3a', borderRadius: '6px', fontSize: '11px', color: '#a0a0a0', lineHeight: 1.5 }}>
           <strong style={{ color: '#f5f5f5' }}>Cartera modelo privada.</strong> Esta web documenta las operaciones de una estrategia propia. No es una recomendación de inversión, no operamos con dinero de terceros y no estamos supervisados por la CNMV. La evolución pasada no garantiza resultados futuros.
         </div>
 
+        {/* HOY */}
+        <section style={{ marginTop: '24px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <div style={seccionTitle}>Hoy</div>
+            <span style={{ fontSize: '10px', color: '#707070' }}>Actualizado: {new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px', marginBottom: '12px' }}>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Compras hoy</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#22c55e' }}>{hoy.comprasHoy.length}</div>
+            </div>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Ventas hoy</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#eab308' }}>{hoy.ventasHoy.length}</div>
+            </div>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Beneficio hoy</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: hoy.beneficioHoy >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(hoy.beneficioHoy)}</div>
+            </div>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Abiertas</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#f5f5f5' }}>{hoy.abiertasCount}</div>
+            </div>
+            <div style={cardStyle}>
+              <div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Beneficio mes</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: hoy.beneficioNetoMes >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(hoy.beneficioNetoMes)}</div>
+            </div>
+          </div>
+
+          {(hoy.comprasHoy.length > 0 || hoy.ventasHoy.length > 0) ? (
+            <div style={{ ...cardStyle, display: 'grid', gap: '6px' }}>
+              {hoy.comprasHoy.map((op) => (
+                <Link key={op.id} href={`/analisis/${op.ticker.toLowerCase()}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', color: '#f5f5f5', fontSize: '13px', padding: '6px 0', borderBottom: '1px solid #2a2a2a' }}>
+                  <span><strong style={{ color: '#22c55e' }}>Compra</strong> · {datos.mapaEmpresas[op.ticker] || op.ticker}</span>
+                  <span style={{ fontSize: '11px', color: '#a0a0a0' }}>{formatoPrecio(op.precio_entrada)}</span>
+                </Link>
+              ))}
+              {hoy.ventasHoy.map((op) => (
+                <Link key={op.id} href={`/analisis/${op.ticker.toLowerCase()}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', color: '#f5f5f5', fontSize: '13px', padding: '6px 0', borderBottom: '1px solid #2a2a2a' }}>
+                  <span><strong style={{ color: '#eab308' }}>Venta</strong> · {datos.mapaEmpresas[op.ticker] || op.ticker}</span>
+                  <span style={{ fontSize: '11px', color: op.resultado_neto >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(op.resultado_neto)}</span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div style={cardStyle}><p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>Hoy no hay operaciones nuevas. Últimos movimientos:</p>
+              {datos.articulos.slice(0, 2).map((a) => (
+                <Link key={a.slug} href={`/articulos/${a.slug}`} style={{ display: 'block', color: '#f5f5f5', textDecoration: 'none', fontSize: '13px', marginTop: '8px' }}>
+                  {a.titulo} <span style={{ color: '#707070', fontSize: '11px' }}>· {fechaCorta(a.publicado_at)}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Actualizaciones */}
         {datos.articulos.length > 0 && (
           <section style={{ marginTop: '24px' }}>
             <div style={seccionTitle}>Actualizaciones de nuestra cartera</div>
@@ -113,6 +180,7 @@ export default async function Home() {
           </section>
         )}
 
+        {/* Empresas compradas hoy */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Empresas compradas hoy {datos.fechaUltima ? `· ${datos.fechaUltima}` : ''}</div>
           {datos.senalesUltimoDia.length === 0 ? (
@@ -132,35 +200,39 @@ export default async function Home() {
           )}
         </section>
 
+        {/* Cartera actual */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Nuestra cartera actual ({datos.abiertas.length})</div>
           {datos.abiertas.length === 0 ? (
             <div style={cardStyle}><p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>Sin posiciones abiertas.</p></div>
-          ) : (
-            <TablaCartera abiertas={datos.abiertas} mapaEmpresas={datos.mapaEmpresas} />
-          )}
+          ) : (<TablaCartera abiertas={datos.abiertas} mapaEmpresas={datos.mapaEmpresas} />)}
         </section>
 
+        {/* En vigilancia con ⭐ */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>En vigilancia</div>
           <p style={{ fontSize: '12px', color: '#707070', margin: '0 0 10px', lineHeight: 1.5 }}>
-            Empresas que estamos siguiendo de cerca. El SMI está cerca de -40, lo que significa que la entrada podría producirse muy pronto si el indicador gira al alza.
+            Empresas que estamos siguiendo de cerca. El SMI está cerca de -40, lo que significa que la entrada podría producirse muy pronto.
           </p>
           {datos.vigilancia.length === 0 ? (
             <div style={cardStyle}><p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>Sin empresas en vigilancia.</p></div>
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               {datos.vigilancia.map((v) => (
-                <Link key={v.ticker} href={`/analisis/${v.ticker.toLowerCase()}`}
-                  style={{ padding: '8px 14px', background: '#1a1a1a', border: '1px solid #3a3a3a', borderRadius: '999px', color: '#f5f5f5', textDecoration: 'none', fontSize: '13px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                  {v.nombre}
-                  <span style={{ fontSize: '11px', color: '#eab308', fontWeight: 700 }}>{v.smiActual?.toFixed(1)}</span>
-                </Link>
+                <div key={v.ticker} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <Link href={`/analisis/${v.ticker.toLowerCase()}`}
+                    style={{ padding: '8px 14px', background: '#1a1a1a', border: '1px solid #3a3a3a', borderRadius: '999px', color: '#f5f5f5', textDecoration: 'none', fontSize: '13px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    {v.nombre}
+                    <span style={{ fontSize: '11px', color: '#eab308', fontWeight: 700 }}>{v.smiActual?.toFixed(1)}</span>
+                  </Link>
+                  <EstrellaFavorito ticker={v.ticker} nombre={v.nombre} />
+                </div>
               ))}
             </div>
           )}
         </section>
 
+        {/* Cerradas este mes */}
         <section style={{ marginTop: '24px' }}>
           <div style={seccionTitle}>Operaciones cerradas en este mes ({datos.cerradasMes.length})</div>
           {datos.cerradasMes.length === 0 ? (
@@ -169,7 +241,7 @@ export default async function Home() {
             <>
               <div style={{ ...cardStyle, marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '12px', color: '#a0a0a0' }}>Beneficio neto total del mes</span>
-                <span style={{ fontSize: '18px', fontWeight: 800, color: datos.resultadosMes.beneficioNeto >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(datos.resultadosMes.beneficioNeto)}</span>
+                <span style={{ fontSize: '18px', fontWeight: 800, color: datos.hoy.beneficioNetoMes >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(datos.hoy.beneficioNetoMes)}</span>
               </div>
               <TablaCerradas cerradas={datos.cerradasMes} mapaEmpresas={datos.mapaEmpresas} />
             </>
@@ -178,7 +250,8 @@ export default async function Home() {
 
         <section style={{ marginTop: '24px', display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '12px' }}>
           <Link href="/metodologia" style={{ color: '#a0a0a0' }}>Metodología</Link>
-          <Link href="/posiciones" style={{ color: '#a0a0a0' }}>Histórico</Link>
+          <Link href="/posiciones" style={{ color: '#a0a0a0' }}>Cartera</Link>
+          <Link href="/historico" style={{ color: '#a0a0a0' }}>Histórico</Link>
           <Link href="/favoritos" style={{ color: '#a0a0a0' }}>Favoritos</Link>
           <Link href="/aviso-legal" style={{ color: '#a0a0a0' }}>Aviso legal</Link>
         </section>
