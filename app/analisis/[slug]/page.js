@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import GraficoConGemelos from '../../../components/GraficoConGemelos';
+import EstrellaFavorito from '../../../components/EstrellaFavorito';
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
 export const revalidate = 3600;
@@ -73,7 +74,6 @@ export default async function PaginaEmpresa({ params }) {
   const rentabilidadMedia = totalOps > 0 ? cerradas.reduce((a, o) => a + Number(o.rentabilidad_neta || 0), 0) / totalOps : 0;
   const totalComisiones = cerradas.reduce((a, o) => a + Number(o.comision_compra || 0) + Number(o.comision_venta || 0), 0);
 
-  // Precio objetivo (3% neto) para la operación abierta si existe
   let precioObjetivo = null;
   if (abiertas.length > 0) {
     const op = abiertas[0];
@@ -83,18 +83,12 @@ export default async function PaginaEmpresa({ params }) {
     const importeCompra = acciones * pe;
     const denom = importeCompra + comC;
     let P = (0.03 * denom + importeCompra + comC) / acciones;
-    for (let i = 0; i < 3; i++) {
-      const comV = 6 + acciones * P * 0.0001;
-      P = (0.03 * denom + importeCompra + comC + comV) / acciones;
-    }
+    for (let i = 0; i < 3; i++) { const comV = 6 + acciones * P * 0.0001; P = (0.03 * denom + importeCompra + comC + comV) / acciones; }
     precioObjetivo = P;
   }
 
   const canonical = `${BASE_URL}/analisis/${slug}`;
-  const schema = {
-    '@context': 'https://schema.org', '@type': 'FinancialProduct',
-    name: empresa.nombre, identifier: empresa.ticker, url: canonical
-  };
+  const schema = { '@context': 'https://schema.org', '@type': 'FinancialProduct', name: empresa.nombre, identifier: empresa.ticker, url: canonical };
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px 60px' }}>
@@ -102,59 +96,62 @@ export default async function PaginaEmpresa({ params }) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '24px' }}>
-        {/* COLUMNA PRINCIPAL */}
         <div>
           <nav style={{ color: '#888', fontSize: '12px', marginBottom: '16px' }}>
-            <Link href="/" style={{ color: '#888' }}>Inicio</Link>{' · '}
-            <span style={{ color: '#e5e5e5' }}>{empresa.nombre}</span>
+            <Link href="/" style={{ color: '#888' }}>Inicio</Link>{' · '}<span style={{ color: '#e5e5e5' }}>{empresa.nombre}</span>
           </nav>
 
-          <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '0 0 4px', color: '#f5f5f5' }}>
-            {empresa.nombre} <span style={{ color: '#a0a0a0', fontWeight: 400 }}>({empresa.ticker})</span>
-          </h1>
-          <p style={{ color: '#a0a0a0', fontSize: '12px', margin: '0 0 16px' }}>
-            {empresa.mercado || 'Mercado no especificado'}{empresa.sector && ` · ${empresa.sector}`}{' · '}Actualizado: {fechaMadrid(pagina.actualizado_at)}
-          </p>
-
-          {/* Estado actual */}
-          <div style={{ padding: '14px 16px', background: enCartera ? '#14532d' : '#1a1a1a', border: `1px solid ${enCartera ? '#22c55e' : '#3a3a3a'}`, borderRadius: '6px', marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <div>
-              <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.6px', color: enCartera ? '#bbf7d0' : '#a0a0a0', marginBottom: '4px' }}>Estado actual</div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: enCartera ? '#22c55e' : '#f5f5f5' }}>
-                {enCartera ? `Dentro de la cartera (${abiertas.length})` : 'Fuera de la cartera'}
+          {/* ENCABEZADO DESTACADO */}
+          <div style={{ padding: '20px', background: enCartera ? 'linear-gradient(135deg, #14532d 0%, #1a1a1a 100%)' : 'linear-gradient(135deg, #1a1a1a 0%, #0a0a0a 100%)', border: `1px solid ${enCartera ? '#22c55e' : '#3a3a3a'}`, borderRadius: '8px', marginBottom: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '16px', flexWrap: 'wrap' }}>
+              <div>
+                <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '0 0 4px', color: '#f5f5f5' }}>
+                  {empresa.nombre}
+                </h1>
+                <div style={{ fontSize: '14px', color: '#a0a0a0' }}>{empresa.ticker} · {empresa.mercado || 'Mercado no especificado'}{empresa.sector && ` · ${empresa.sector}`}</div>
               </div>
+              <EstrellaFavorito ticker={empresa.ticker} nombre={empresa.nombre} />
             </div>
-            <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: '#a0a0a0' }}>
-              <span>SMI actual: <strong style={{ color: '#f5f5f5' }}>{analisis.smiActual?.toFixed(2)}</strong></span>
-              {precioObjetivo && <span>Precio objetivo: <strong style={{ color: '#eab308' }}>{formatoPrecio(precioObjetivo)}</strong></span>}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '16px', marginTop: '16px' }}>
+              <div>
+                <div style={{ fontSize: '10px', color: '#a0a0a0', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Precio actual</div>
+                <div style={{ fontSize: '20px', fontWeight: 800, color: '#f5f5f5' }}>{formatoPrecio(analisis.precioActual)}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '10px', color: '#a0a0a0', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>SMI actual</div>
+                <div style={{ fontSize: '20px', fontWeight: 800, color: analisis.smiActual > 40 ? '#ef4444' : analisis.smiActual < -40 ? '#22c55e' : '#f5f5f5' }}>{analisis.smiActual?.toFixed(2)}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '10px', color: '#a0a0a0', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Estado</div>
+                <div style={{ fontSize: '16px', fontWeight: 800, color: enCartera ? '#22c55e' : '#a0a0a0' }}>{enCartera ? `En cartera (${abiertas.length})` : 'Fuera'}</div>
+              </div>
+              {precioObjetivo && (
+                <div>
+                  <div style={{ fontSize: '10px', color: '#a0a0a0', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Precio objetivo</div>
+                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#eab308' }}>{formatoPrecio(precioObjetivo)}</div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Gráfico */}
           <section style={{ marginBottom: '24px' }}>
             <div style={seccionTitle}>Precio y SMI (último año)</div>
-            <GraficoConGemelos
-              velas={analisis.velasUltimas60 || []}
-              smis={analisis.smisUltimos60 || []}
-              nombreEmpresa={empresa.nombre}
-            />
+            <GraficoConGemelos velas={analisis.velasUltimas60 || []} smis={analisis.smisUltimos60 || []} nombreEmpresa={empresa.nombre} />
           </section>
 
-          {/* Resumen de resultados */}
           {totalOps > 0 && (
             <section style={{ marginBottom: '24px' }}>
               <div style={seccionTitle}>Resumen de resultados en esta empresa</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
-                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Operaciones</div><div style={{ fontSize: '20px', fontWeight: 800, color: '#f5f5f5' }}>{totalOps}</div></div>
-                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Ganadoras</div><div style={{ fontSize: '20px', fontWeight: 800, color: '#22c55e' }}>{ganadoras}</div></div>
-                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Resultado neto</div><div style={{ fontSize: '20px', fontWeight: 800, color: totalResultado >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(totalResultado)}</div></div>
-                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Rentabilidad media</div><div style={{ fontSize: '20px', fontWeight: 800, color: rentabilidadMedia >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPct(rentabilidadMedia)}</div></div>
-                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>Comisiones totales</div><div style={{ fontSize: '20px', fontWeight: 800, color: '#f5f5f5' }}>{formatoPrecio(totalComisiones)}</div></div>
+                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase' }}>Operaciones</div><div style={{ fontSize: '20px', fontWeight: 800 }}>{totalOps}</div></div>
+                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase' }}>Ganadoras</div><div style={{ fontSize: '20px', fontWeight: 800, color: '#22c55e' }}>{ganadoras}</div></div>
+                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase' }}>Resultado neto</div><div style={{ fontSize: '20px', fontWeight: 800, color: totalResultado >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(totalResultado)}</div></div>
+                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase' }}>Rentabilidad media</div><div style={{ fontSize: '20px', fontWeight: 800, color: rentabilidadMedia >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPct(rentabilidadMedia)}</div></div>
+                <div style={cardStyle}><div style={{ fontSize: '10px', color: '#707070', textTransform: 'uppercase' }}>Comisiones</div><div style={{ fontSize: '20px', fontWeight: 800 }}>{formatoPrecio(totalComisiones)}</div></div>
               </div>
             </section>
           )}
 
-          {/* Operaciones abiertas */}
           {abiertas.length > 0 && (
             <section style={{ marginBottom: '24px' }}>
               <div style={seccionTitle}>Operaciones abiertas</div>
@@ -169,10 +166,7 @@ export default async function PaginaEmpresa({ params }) {
                       const importeCompra = acciones * pe;
                       const denom = importeCompra + comC;
                       let P = (0.03 * denom + importeCompra + comC) / acciones;
-                      for (let i = 0; i < 3; i++) {
-                        const comV = 6 + acciones * P * 0.0001;
-                        P = (0.03 * denom + importeCompra + comC + comV) / acciones;
-                      }
+                      for (let i = 0; i < 3; i++) { const comV = 6 + acciones * P * 0.0001; P = (0.03 * denom + importeCompra + comC + comV) / acciones; }
                       return (
                         <tr key={op.id}>
                           <td style={tdStyle}>{op.fecha_entrada}</td>
@@ -190,7 +184,6 @@ export default async function PaginaEmpresa({ params }) {
             </section>
           )}
 
-          {/* Operaciones cerradas */}
           {cerradas.length > 0 && (
             <section style={{ marginBottom: '24px' }}>
               <div style={seccionTitle}>Operaciones cerradas</div>
@@ -210,13 +203,9 @@ export default async function PaginaEmpresa({ params }) {
                   </tbody>
                 </table>
               </div>
-              <p style={{ fontSize: '11px', color: '#707070', marginTop: '8px', lineHeight: 1.5 }}>
-                <strong style={{ color: '#a0a0a0' }}>Máx. posterior:</strong> el precio más alto que alcanzó la acción después de vender al 3%. Es un dato retrospectivo, no un precio que se pudiera anticipar.
-              </p>
             </section>
           )}
 
-          {/* Publicaciones */}
           {articulos && articulos.length > 0 && (
             <section style={{ marginBottom: '24px' }}>
               <div style={seccionTitle}>Publicaciones relacionadas</div>
@@ -232,61 +221,40 @@ export default async function PaginaEmpresa({ params }) {
           )}
         </div>
 
-        {/* BARRA LATERAL */}
         <aside>
           <div style={{ position: 'sticky', top: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Resumen rápido */}
             <div style={{ padding: '14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
               <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>Resumen</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: '#a0a0a0' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Precio actual</span>
-                  <strong style={{ color: '#f5f5f5' }}>{formatoPrecio(analisis.precioActual)}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>SMI actual</span>
-                  <strong style={{ color: analisis.smiActual > 40 ? '#ef4444' : analisis.smiActual < -40 ? '#22c55e' : '#f5f5f5' }}>{analisis.smiActual?.toFixed(2)}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Estado</span>
-                  <strong style={{ color: enCartera ? '#22c55e' : '#a0a0a0' }}>{enCartera ? 'En cartera' : 'Fuera'}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Resultado histórico</span>
-                  <strong style={{ color: totalResultado >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(totalResultado)}</strong>
-                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Precio actual</span><strong style={{ color: '#f5f5f5' }}>{formatoPrecio(analisis.precioActual)}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>SMI actual</span><strong style={{ color: analisis.smiActual > 40 ? '#ef4444' : analisis.smiActual < -40 ? '#22c55e' : '#f5f5f5' }}>{analisis.smiActual?.toFixed(2)}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Estado</span><strong style={{ color: enCartera ? '#22c55e' : '#a0a0a0' }}>{enCartera ? 'En cartera' : 'Fuera'}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Resultado histórico</span><strong style={{ color: totalResultado >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(totalResultado)}</strong></div>
               </div>
             </div>
 
-            {/* Precio objetivo si está en cartera */}
             {precioObjetivo && abiertas.length > 0 && (
               <div style={{ padding: '14px', background: '#1a1a1a', border: '1px solid #eab308', borderRadius: '6px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#eab308', marginBottom: '8px' }}>Objetivo 3%</div>
                 <div style={{ fontSize: '20px', fontWeight: 800, color: '#eab308' }}>{formatoPrecio(precioObjetivo)}</div>
-                <div style={{ fontSize: '11px', color: '#a0a0a0', marginTop: '4px' }}>
-                  Ventas automáticamente cuando el precio lo alcance
-                </div>
+                <div style={{ fontSize: '11px', color: '#a0a0a0', marginTop: '4px' }}>Venta automática cuando lo alcance</div>
               </div>
             )}
 
-            {/* Últimas operaciones de la empresa */}
             {operaciones && operaciones.length > 0 && (
               <div style={{ padding: '14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>Historial de operaciones</div>
+                <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>Historial</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {operaciones.slice(0, 5).map((op) => (
-                    <div key={op.id} style={{ fontSize: '12px', color: '#a0a0a0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div key={op.id} style={{ fontSize: '12px', color: '#a0a0a0', display: 'flex', justifyContent: 'space-between' }}>
                       <span>{op.fecha_entrada}</span>
-                      <span style={{ color: op.estado === 'abierta' ? '#eab308' : (Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444'), fontWeight: 600 }}>
-                        {op.estado === 'abierta' ? 'Abierta' : formatoPct(op.rentabilidad_neta)}
-                      </span>
+                      <span style={{ color: op.estado === 'abierta' ? '#eab308' : (Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444'), fontWeight: 600 }}>{op.estado === 'abierta' ? 'Abierta' : formatoPct(op.rentabilidad_neta)}</span>
                     </div>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Últimas publicaciones globales */}
             {otrosArticulos && otrosArticulos.length > 0 && (
               <div style={{ padding: '14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>Últimas actualizaciones</div>
