@@ -1,9 +1,10 @@
+// app/suscripciones/page.js
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 
-export default function SuscripcionesPage() {
+function SuscripcionesContenido() {
   const searchParams = useSearchParams();
   const estado = searchParams?.get('estado');
   const [email, setEmail] = useState('');
@@ -58,5 +59,13 @@ export default function SuscripcionesPage() {
         {mensaje && <p style={{ marginTop: '12px', fontSize: '12px', color: mensaje.startsWith('✅') ? '#22c55e' : '#ef4444', lineHeight: 1.5 }}>{mensaje}</p>}
       </form>
     </div>
+  );
+}
+
+export default function SuscripcionesPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: '60px 16px', textAlign: 'center', color: '#a0a0a0' }}>Cargando…</div>}>
+      <SuscripcionesContenido />
+    </Suspense>
   );
 }
