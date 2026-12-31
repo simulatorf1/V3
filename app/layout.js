@@ -1,10 +1,11 @@
+// app/layout.js
+
 import '../app/globals.css';
 import { Suspense } from 'react';
 import { Inter } from 'next/font/google';
 import Script from 'next/script';
 import Cabecera from '../components/Cabecera';
 import Pie from '../components/Pie';
-import RegistrarVisitaGlobal from '../components/RegistrarVisitaGlobal';
 import BannerAviso from '../components/BannerAviso';
 import GA4PageView from '../components/GA4PageView';
 
@@ -57,12 +58,10 @@ export default function RootLayout({ children }) {
   return (
     <html lang="es" className={inter.className}>
       <body>
-        <RegistrarVisitaGlobal />
         <Cabecera />
         <div style={{ minHeight: '60vh' }}>{children}</div>
         <Pie />
 
-        {/* Consent Mode v2 */}
         <Script id="consent-default" strategy="beforeInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
@@ -77,7 +76,6 @@ export default function RootLayout({ children }) {
           `}
         </Script>
 
-        {/* GA4 manual: send_page_view: false para que no dispare page_view automático */}
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-LVV061GCPF"
           strategy="afterInteractive"
@@ -93,7 +91,6 @@ export default function RootLayout({ children }) {
           `}
         </Script>
 
-        {/* page_view manual en cada cambio de ruta (incluida la carga inicial) */}
         <Suspense fallback={null}>
           <GA4PageView />
         </Suspense>
