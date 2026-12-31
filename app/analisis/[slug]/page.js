@@ -5,7 +5,7 @@ import GraficoConGemelos from '../../../components/GraficoConGemelos';
 import EstrellaFavorito from '../../../components/EstrellaFavorito';
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 const BASE_URL = 'https://equaty.es';
 
 function fechaMadrid(fecha = new Date()) {
@@ -61,6 +61,10 @@ export default async function PaginaEmpresa({ params }) {
   }
 
   const analisis = pagina.datos || {};
+  const grafico = pagina.velas_grafico || {};
+  const velasGrafico = grafico.velas || analisis.velasUltimas60 || [];
+  const smisGrafico = grafico.smis || analisis.smisUltimos60 || [];
+
   const { data: operaciones } = await supabaseAdmin.from('operaciones').select('*').eq('ticker', empresa.ticker).order('fecha_entrada', { ascending: false });
   const abiertas = (operaciones || []).filter((o) => o.estado === 'abierta');
   const cerradas = (operaciones || []).filter((o) => o.estado === 'cerrada');
@@ -133,7 +137,7 @@ export default async function PaginaEmpresa({ params }) {
 
           <section style={{ marginBottom: '24px' }}>
             <div style={seccionTitle}>Precio y SMI (último año)</div>
-            <GraficoConGemelos velas={analisis.velasUltimas60 || []} smis={analisis.smisUltimos60 || []} nombreEmpresa={empresa.nombre} />
+            <GraficoConGemelos velas={velasGrafico} smis={smisGrafico} nombreEmpresa={empresa.nombre} />
           </section>
 
           {totalOps > 0 && (
