@@ -1,33 +1,20 @@
+// components/EstrellaFavorito.js
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-export default function EstrellaFavorito({ ticker, nombre }) {
-  const [email, setEmail] = useState(null);
-  const [esFav, setEsFav] = useState(false);
-  const [cargado, setCargado] = useState(false);
+export default function EstrellaFavorito({ ticker, nombre, esFavoritoInicial = false, onToggle }) {
+  const [esFav, setEsFav] = useState(esFavoritoInicial);
+  const [enviando, setEnviando] = useState(false);
   const [mostrarForm, setMostrarForm] = useState(false);
   const [emailInput, setEmailInput] = useState('');
-  const [enviando, setEnviando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
 
-  useEffect(() => {
-    try {
-      const e = localStorage.getItem('equaty_email');
-      if (e) {
-        setEmail(e);
-        fetch(`/api/favoritos/estado?email=${encodeURIComponent(e)}&ticker=${encodeURIComponent(ticker)}`)
-          .then((r) => r.json())
-          .then((d) => { setEsFav(!!d.esFavorito); setCargado(true); })
-          .catch(() => setCargado(true));
-      } else {
-        setCargado(true);
-      }
-    } catch (e) { setCargado(true); }
-  }, [ticker]);
-
   async function toggle() {
+    let email = null;
+    try { email = localStorage.getItem('equaty_email'); } catch (e) {}
     if (!email) { setMostrarForm(true); return; }
+
     setEnviando(true);
     try {
       const res = await fetch('/api/favoritos/toggle', {
@@ -37,6 +24,7 @@ export default function EstrellaFavorito({ ticker, nombre }) {
       });
       const d = await res.json();
       setEsFav(!!d.esFavorito);
+      if (onToggle) onToggle(ticker, !!d.esFavorito);
     } catch (e) { setMensaje('Error de red'); }
     setEnviando(false);
   }
@@ -45,24 +33,23 @@ export default function EstrellaFavorito({ ticker, nombre }) {
     e.preventDefault();
     if (!emailInput || !emailInput.includes('@')) { setMensaje('Email inválido'); return; }
     setEnviando(true);
+    const email = emailInput.trim().toLowerCase();
     try {
+      localStorage.setItem('equaty_email', email);
       const res = await fetch('/api/favoritos/toggle', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailInput.trim().toLowerCase(), ticker })
+        body: JSON.stringify({ email, ticker })
       });
       if (res.ok) {
-        localStorage.setItem('equaty_email', emailInput.trim().toLowerCase());
-        setEmail(emailInput.trim().toLowerCase());
         setEsFav(true);
         setMostrarForm(false);
         setMensaje('Guardado. Revisa tu correo para confirmar la suscripción.');
+        if (onToggle) onToggle(ticker, true);
       }
     } catch (err) { setMensaje('Error de red'); }
     setEnviando(false);
   }
-
-  if (!cargado) return <span style={{ opacity: 0.3 }}>⭐</span>;
 
   return (
     <>
