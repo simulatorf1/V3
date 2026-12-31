@@ -1,3 +1,4 @@
+// app/api/home/route.js
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
 export const dynamic = 'force-dynamic';
@@ -7,7 +8,6 @@ export async function GET() {
     const hace7dias = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const hace48h = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
 
-    // Consultas en paralelo
     const [visitasResult, paginasResult, empresasResult, noticiasResult] = await Promise.all([
       supabaseAdmin
         .from('visitas')
@@ -16,7 +16,7 @@ export async function GET() {
         .not('ticker', 'is', null),
       supabaseAdmin
         .from('paginas')
-        .select('ticker, datos, actualizado_at')
+        .select('ticker, zona, actualizado_at')
         .gte('actualizado_at', hace48h)
         .order('actualizado_at', { ascending: false })
         .limit(20),
@@ -28,7 +28,6 @@ export async function GET() {
         .limit(10)
     ]);
 
-    // Top empresas
     const conteoTickers = {};
     for (const v of visitasResult.data || []) {
       if (!v.ticker) continue;
@@ -48,22 +47,19 @@ export async function GET() {
       .filter((t) => empresasMap[t.ticker])
       .map((t) => ({ ...empresasMap[t.ticker], visitas: t.visitas }));
 
-    // Cambios recientes
     const cambiosRecientes = [];
     for (const p of paginasResult.data || []) {
-      if (!p.datos) continue;
       const emp = empresasMap[p.ticker];
       if (!emp) continue;
       cambiosRecientes.push({
         ticker: p.ticker,
         nombre: emp.nombre,
         sector: emp.sector,
-        zona: p.datos.zona,
+        zona: p.zona,
         actualizado_at: p.actualizado_at
       });
     }
 
-    // Sectores
     const conteoSectores = {};
     for (const e of empresasResult.data || []) {
       if (!e.sector) continue;
