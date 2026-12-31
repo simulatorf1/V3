@@ -48,7 +48,6 @@ export default function GraficoConGemelos({ velas, smis, nombreEmpresa }) {
         handleScroll: { mouseWheel: true, pressedMouseMove: true }
       };
 
-      // Chart de precio
       chartPrecio = createChart(precioRef.current, { ...opcionesBase, height: ALTURA_PRECIO });
       const velasSeries = chartPrecio.addCandlestickSeries({
         upColor: '#22c55e', downColor: '#ef4444',
@@ -57,7 +56,6 @@ export default function GraficoConGemelos({ velas, smis, nombreEmpresa }) {
       });
       velasSeries.setData(velasLimpias);
 
-      // Chart de SMI
       chartSmi = createChart(smiRef.current, {
         ...opcionesBase,
         height: ALTURA_SMI,
@@ -78,18 +76,17 @@ export default function GraficoConGemelos({ velas, smis, nombreEmpresa }) {
       smiSeries.createPriceLine({ price: -40, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '-40' });
       smiSeries.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: -100, maxValue: 100 } }) });
 
-      // Sincronizar timeScale
-      const sincronizar = (origen, destino) => {
-        origen.timeScale().subscribeVisibleLogicalRangeChange((rango) => {
-          if (rango) {
-            try { destino.timeScale().setVisibleLogicalRange(rango); } catch (e) {}
-          }
-        });
-      };
-      sincronizar(chartPrecio, chartSmi);
-      sincronizar(chartSmi, chartPrecio);
+      chartPrecio.timeScale().subscribeVisibleLogicalRangeChange((rango) => {
+        if (rango) {
+          try { chartSmi.timeScale().setVisibleLogicalRange(rango); } catch (e) {}
+        }
+      });
+      chartSmi.timeScale().subscribeVisibleLogicalRangeChange((rango) => {
+        if (rango) {
+          try { chartPrecio.timeScale().setVisibleLogicalRange(rango); } catch (e) {}
+        }
+      });
 
-      // Sincronizar crosshair
       chartPrecio.subscribeCrosshairMove((param) => {
         if (param.time) {
           try { chartSmi.setCrosshairPosition(0, param.time, smiSeries); } catch (e) {}
@@ -105,8 +102,12 @@ export default function GraficoConGemelos({ velas, smis, nombreEmpresa }) {
         }
       });
 
+      // Ajustar el rango visible del SMI al del precio
       chartPrecio.timeScale().fitContent();
-      chartSmi.timeScale().fitContent();
+      const rangoPrecio = chartPrecio.timeScale().getVisibleLogicalRange();
+      if (rangoPrecio) {
+        try { chartSmi.timeScale().setVisibleLogicalRange(rangoPrecio); } catch (e) {}
+      }
 
       if (typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver(() => {
