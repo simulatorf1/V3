@@ -6,8 +6,7 @@ import { supabaseAdmin } from '../lib/supabaseAdmin';
 import Buscador from '../components/Buscador';
 import TablaCartera from '../components/TablaCartera';
 import TablaCerradas from '../components/TablaCerradas';
-import FavoritosLoader from '../components/FavoritosLoader';
-import EstrellaFavorito from '../components/EstrellaFavorito';
+import FavoritosVigilancia from '../components/FavoritosVigilancia';
 
 export const revalidate = 600;
 
@@ -85,7 +84,6 @@ async function cargarDatos() {
 export default async function Home() {
   const datos = await cargarDatos();
   const hoy = datos.hoy;
-  const tickersVigilancia = datos.vigilancia.map((v) => v.ticker);
 
   return (
     <div style={{ minHeight: '100vh', paddingBottom: '40px' }}>
@@ -198,26 +196,7 @@ export default async function Home() {
           {datos.vigilancia.length === 0 ? (
             <div style={cardStyle}><p style={{ fontSize: '12px', color: '#707070', margin: 0 }}>Sin empresas en vigilancia.</p></div>
           ) : (
-            <FavoritosLoader tickers={tickersVigilancia}>
-              {({ favoritos }) => (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {datos.vigilancia.map((v) => (
-                    <div key={v.ticker} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Link href={`/analisis/${v.ticker.toLowerCase()}`}
-                        style={{ padding: '8px 14px', background: '#1a1a1a', border: '1px solid #3a3a3a', borderRadius: '999px', color: '#f5f5f5', textDecoration: 'none', fontSize: '13px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                        {v.nombre}
-                        <span style={{ fontSize: '11px', color: '#eab308', fontWeight: 700 }}>{v.smiActual?.toFixed(1)}</span>
-                      </Link>
-                      <EstrellaFavorito
-                        ticker={v.ticker}
-                        nombre={v.nombre}
-                        esFavoritoInicial={favoritos.includes(v.ticker)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </FavoritosLoader>
+            <FavoritosVigilancia empresas={datos.vigilancia} />
           )}
         </section>
 
