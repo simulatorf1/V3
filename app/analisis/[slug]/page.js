@@ -2,8 +2,7 @@
 
 import Link from 'next/link';
 import GraficoConGemelos from '../../../components/GraficoConGemelos';
-import EstrellaFavorito from '../../../components/EstrellaFavorito';
-import FavoritosLoader from '../../../components/FavoritosLoader';
+import EstrellaFicha from '../../../components/EstrellaFicha';
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
 export const revalidate = 86400;
@@ -116,15 +115,7 @@ export default async function PaginaEmpresa({ params }) {
                 <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '0 0 4px', color: '#f5f5f5' }}>{empresa.nombre}</h1>
                 <div style={{ fontSize: '14px', color: '#a0a0a0' }}>{empresa.ticker} · {empresa.mercado || 'Mercado no especificado'}{empresa.sector && ` · ${empresa.sector}`}</div>
               </div>
-              <FavoritosLoader tickers={[empresa.ticker]}>
-                {({ favoritos }) => (
-                  <EstrellaFavorito
-                    ticker={empresa.ticker}
-                    nombre={empresa.nombre}
-                    esFavoritoInicial={favoritos.includes(empresa.ticker)}
-                  />
-                )}
-              </FavoritosLoader>
+              <EstrellaFicha ticker={empresa.ticker} nombre={empresa.nombre} />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '16px', marginTop: '16px' }}>
               <div>
