@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import GraficoConGemelos from '../../../components/GraficoConGemelos';
 import EstrellaFavorito from '../../../components/EstrellaFavorito';
+import FavoritosLoader from '../../../components/FavoritosLoader';
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
 export const revalidate = 86400;
@@ -49,7 +50,6 @@ export default async function PaginaEmpresa({ params }) {
     );
   }
 
-  // UNA SOLA consulta a paginas: datos + velas_grafico + actualizado_at
   const { data: pagina } = await supabaseAdmin
     .from('paginas')
     .select('datos, velas_grafico, actualizado_at')
@@ -75,7 +75,6 @@ export default async function PaginaEmpresa({ params }) {
   const abiertas = (operaciones || []).filter((o) => o.estado === 'abierta');
   const cerradas = (operaciones || []).filter((o) => o.estado === 'cerrada');
   const { data: articulos } = await supabaseAdmin.from('articulos').select('slug, titulo, tipo, publicado_at').eq('ticker', empresa.ticker).order('publicado_at', { ascending: false }).limit(10);
-  const { data: otrosArticulos } = await supabaseAdmin.from('articulos').select('slug, titulo, ticker, tipo, publicado_at').neq('ticker', empresa.ticker).order('publicado_at', { ascending: false }).limit(8);
 
   const enCartera = abiertas.length > 0;
   const totalOps = cerradas.length;
@@ -117,7 +116,15 @@ export default async function PaginaEmpresa({ params }) {
                 <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '0 0 4px', color: '#f5f5f5' }}>{empresa.nombre}</h1>
                 <div style={{ fontSize: '14px', color: '#a0a0a0' }}>{empresa.ticker} · {empresa.mercado || 'Mercado no especificado'}{empresa.sector && ` · ${empresa.sector}`}</div>
               </div>
-              <EstrellaFavorito ticker={empresa.ticker} nombre={empresa.nombre} />
+              <FavoritosLoader tickers={[empresa.ticker]}>
+                {({ favoritos }) => (
+                  <EstrellaFavorito
+                    ticker={empresa.ticker}
+                    nombre={empresa.nombre}
+                    esFavoritoInicial={favoritos.includes(empresa.ticker)}
+                  />
+                )}
+              </FavoritosLoader>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '16px', marginTop: '16px' }}>
               <div>
@@ -257,20 +264,6 @@ export default async function PaginaEmpresa({ params }) {
                       <span>{op.fecha_entrada}</span>
                       <span style={{ color: op.estado === 'abierta' ? '#eab308' : (Number(op.resultado_neto) >= 0 ? '#22c55e' : '#ef4444'), fontWeight: 600 }}>{op.estado === 'abierta' ? 'Abierta' : formatoPct(op.rentabilidad_neta)}</span>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {otrosArticulos && otrosArticulos.length > 0 && (
-              <div style={{ padding: '14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>Últimas actualizaciones</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {otrosArticulos.map((a) => (
-                    <Link key={a.slug} href={`/articulos/${a.slug}`} style={{ color: '#f5f5f5', textDecoration: 'none', fontSize: '12px', lineHeight: 1.4 }}>
-                      {a.titulo}
-                      <div style={{ fontSize: '10px', color: '#707070', marginTop: '2px' }}>{a.ticker} · {fechaCorta(a.publicado_at)}</div>
-                    </Link>
                   ))}
                 </div>
               </div>
