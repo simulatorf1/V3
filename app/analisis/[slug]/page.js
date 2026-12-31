@@ -95,19 +95,16 @@ export default async function PaginaEmpresa({ params }) {
       <link rel="canonical" href={canonical} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '24px' }}>
+      <div className="equaty-grid-2col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '24px' }}>
         <div>
           <nav style={{ color: '#888', fontSize: '12px', marginBottom: '16px' }}>
             <Link href="/" style={{ color: '#888' }}>Inicio</Link>{' · '}<span style={{ color: '#e5e5e5' }}>{empresa.nombre}</span>
           </nav>
 
-          {/* ENCABEZADO DESTACADO */}
           <div style={{ padding: '20px', background: enCartera ? 'linear-gradient(135deg, #14532d 0%, #1a1a1a 100%)' : 'linear-gradient(135deg, #1a1a1a 0%, #0a0a0a 100%)', border: `1px solid ${enCartera ? '#22c55e' : '#3a3a3a'}`, borderRadius: '8px', marginBottom: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '16px', flexWrap: 'wrap' }}>
               <div>
-                <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '0 0 4px', color: '#f5f5f5' }}>
-                  {empresa.nombre}
-                </h1>
+                <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '0 0 4px', color: '#f5f5f5' }}>{empresa.nombre}</h1>
                 <div style={{ fontSize: '14px', color: '#a0a0a0' }}>{empresa.ticker} · {empresa.mercado || 'Mercado no especificado'}{empresa.sector && ` · ${empresa.sector}`}</div>
               </div>
               <EstrellaFavorito ticker={empresa.ticker} nombre={empresa.nombre} />
