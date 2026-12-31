@@ -49,7 +49,13 @@ export default async function PaginaEmpresa({ params }) {
     );
   }
 
-  const { data: pagina } = await supabaseAdmin.from('paginas').select('*').eq('ticker', ticker).maybeSingle();
+  // UNA SOLA consulta a paginas: datos + velas_grafico + actualizado_at
+  const { data: pagina } = await supabaseAdmin
+    .from('paginas')
+    .select('datos, velas_grafico, actualizado_at')
+    .eq('ticker', ticker)
+    .maybeSingle();
+
   if (!pagina) {
     return (
       <div style={{ maxWidth: '700px', margin: '0 auto', textAlign: 'center', padding: '80px 16px' }}>
