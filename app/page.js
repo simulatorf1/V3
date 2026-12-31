@@ -110,7 +110,6 @@ export default async function Home() {
           <strong style={{ color: '#f5f5f5' }}>Cartera modelo privada.</strong> Esta web documenta las operaciones de una estrategia propia. No es una recomendación de inversión, no operamos con dinero de terceros y no estamos supervisados por la CNMV. La evolución pasada no garantiza resultados futuros.
         </div>
 
-
         <section style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <div style={seccionTitle}>Hoy</div>
@@ -150,8 +149,6 @@ export default async function Home() {
             </div>
           )}
         </section>
-
-
 
         {datos.articulos.length > 0 && (
           <section style={{ marginTop: '24px' }}>
