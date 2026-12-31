@@ -11,6 +11,7 @@ function fechaMadrid(fecha) {
   if (!fecha) return '';
   return new Date(fecha).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+function fechaCorta(f) { if (!f) return ''; return String(f).slice(0, 10); }
 function formatoPrecio(n) { if (n === null || n === undefined) return '—'; return Number(n).toFixed(2) + ' €'; }
 function formatoPct(n) { if (n === null || n === undefined) return '—'; const s = n >= 0 ? '+' : ''; return `${s}${Number(n).toFixed(2)}%`; }
 
@@ -96,8 +97,7 @@ export default async function PaginaArticulo({ params }) {
       <link rel="canonical" href={canonical} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '24px' }}>
-        {/* Columna principal */}
+      <div className="equaty-grid-2col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '24px' }}>
         <div>
           <nav style={{ color: '#888', fontSize: '12px', marginBottom: '16px' }}>
             <Link href="/" style={{ color: '#888' }}>Inicio</Link>{' · '}
@@ -113,17 +113,12 @@ export default async function PaginaArticulo({ params }) {
 
           {art.resumen && <p style={{ fontSize: '15px', color: '#aaa', margin: '0 0 24px', lineHeight: 1.6 }}>{art.resumen}</p>}
 
-          {/* Gráfico de la empresa */}
           {analisis.velasUltimas60 && analisis.velasUltimas60.length > 0 && empresa && (
             <div style={{ marginBottom: '24px' }}>
               <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>
                 Gráfico de {empresa.nombre}
               </div>
-              <GraficoConGemelos
-                velas={analisis.velasUltimas60 || []}
-                smis={analisis.smisUltimos60 || []}
-                nombreEmpresa={empresa.nombre}
-              />
+              <GraficoConGemelos velas={analisis.velasUltimas60 || []} smis={analisis.smisUltimos60 || []} nombreEmpresa={empresa.nombre} />
             </div>
           )}
 
@@ -140,7 +135,6 @@ export default async function PaginaArticulo({ params }) {
             </p>
           </div>
 
-          {/* Operaciones anteriores de la empresa */}
           {operaciones && operaciones.length > 0 && (
             <section style={{ marginTop: '32px' }}>
               <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>
@@ -177,28 +171,21 @@ export default async function PaginaArticulo({ params }) {
           )}
         </div>
 
-        {/* Barra lateral */}
         <aside>
           <div style={{ position: 'sticky', top: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Resultado de la empresa */}
             {empresa && (
               <div style={{ padding: '14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>Esta empresa</div>
-                <Link href={`/analisis/${art.ticker.toLowerCase()}`} style={{ color: '#60a5fa', fontWeight: 700, fontSize: '14px', textDecoration: 'none' }}>
-                  {empresa.nombre} ({empresa.ticker})
-                </Link>
+                <Link href={`/analisis/${art.ticker.toLowerCase()}`} style={{ color: '#60a5fa', fontWeight: 700, fontSize: '14px', textDecoration: 'none' }}>{empresa.nombre} ({empresa.ticker})</Link>
                 <div style={{ marginTop: '10px', fontSize: '12px', color: '#a0a0a0' }}>
                   <div>Estado: <strong style={{ color: abiertas.length > 0 ? '#22c55e' : '#f5f5f5' }}>{abiertas.length > 0 ? `En cartera (${abiertas.length})` : 'Fuera'}</strong></div>
                   <div>SMI actual: <strong style={{ color: '#f5f5f5' }}>{analisis.smiActual?.toFixed(2) || '—'}</strong></div>
                   <div>Resultado acumulado: <strong style={{ color: totalResultado >= 0 ? '#22c55e' : '#ef4444' }}>{formatoPrecio(totalResultado)}</strong></div>
                 </div>
-                <Link href={`/analisis/${art.ticker.toLowerCase()}`} style={{ display: 'block', marginTop: '12px', padding: '8px 12px', background: '#2563eb', color: '#fff', borderRadius: '4px', textAlign: 'center', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>
-                  Ver ficha completa →
-                </Link>
+                <Link href={`/analisis/${art.ticker.toLowerCase()}`} style={{ display: 'block', marginTop: '12px', padding: '8px 12px', background: '#2563eb', color: '#fff', borderRadius: '4px', textAlign: 'center', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>Ver ficha completa →</Link>
               </div>
             )}
 
-            {/* Otros artículos de la empresa */}
             {otrosArticulos && otrosArticulos.length > 0 && (
               <div style={{ padding: '14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>Más sobre {art.ticker}</div>
@@ -213,7 +200,6 @@ export default async function PaginaArticulo({ params }) {
               </div>
             )}
 
-            {/* Últimas publicaciones globales */}
             {ultimosGlobales && ultimosGlobales.length > 0 && (
               <div style={{ padding: '14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>Últimas actualizaciones</div>
@@ -235,5 +221,3 @@ export default async function PaginaArticulo({ params }) {
     </div>
   );
 }
-
-function fechaCorta(f) { if (!f) return ''; return String(f).slice(0, 10); }
