@@ -17,12 +17,17 @@ export default async function VigilanciaPage() {
   const mapa = {};
   for (const e of empresas || []) mapa[e.ticker] = e.nombre;
 
-  const items = (paginas || []).map((p) => ({
-    ticker: p.ticker,
-    nombre: mapa[p.ticker] || p.ticker,
-    smiActual: p.smi_actual,
-    precio: p.precio_actual
-  }));
+  const { data: abiertas } = await supabaseAdmin.from('operaciones').select('ticker').eq('estado', 'abierta');
+  const tickersEnCartera = new Set((abiertas || []).map((o) => o.ticker));
+
+  const items = (paginas || [])
+    .filter((p) => !tickersEnCartera.has(p.ticker))
+    .map((p) => ({
+      ticker: p.ticker,
+      nombre: mapa[p.ticker] || p.ticker,
+      smiActual: p.smi_actual,
+      precio: p.precio_actual
+    }));
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px 60px' }}>
