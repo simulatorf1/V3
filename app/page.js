@@ -8,7 +8,7 @@ import TablaCartera from '../components/TablaCartera';
 import TablaCerradas from '../components/TablaCerradas';
 import EstrellaFavorito from '../components/EstrellaFavorito';
 
-export const revalidate = 60;
+export const revalidate = 600;
 
 function formatoPrecio(n) { if (n === null || n === undefined) return '—'; return Number(n).toFixed(2) + ' €'; }
 function formatoPct(n) { if (n === null || n === undefined) return '—'; const s = n >= 0 ? '+' : ''; return `${s}${Number(n).toFixed(2)}%`; }
@@ -24,7 +24,7 @@ async function cargarDatos() {
     supabaseAdmin.from('operaciones').select('*').eq('estado', 'cerrada').order('fecha_venta', { ascending: false }),
     supabaseAdmin.from('articulos').select('slug, titulo, ticker, tipo, publicado_at').order('publicado_at', { ascending: false }).limit(20),
     supabaseAdmin.from('empresas').select('ticker, nombre'),
-    supabaseAdmin.from('paginas').select('ticker, smi_actual, smi_ultimos_3, precio_actual, datos, actualizado_at').order('smi_actual', { ascending: true }).limit(100)
+    supabaseAdmin.from('paginas').select('ticker, smi_actual, smi_ultimos_3, precio_actual, actualizado_at').order('smi_actual', { ascending: true }).limit(100)
   ]);
 
   const mapaEmpresas = {};
