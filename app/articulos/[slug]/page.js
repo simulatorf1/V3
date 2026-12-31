@@ -75,7 +75,6 @@ export default async function PaginaArticulo({ params }) {
   const { data: pagina } = await supabaseAdmin.from('paginas').select('datos, velas_grafico, actualizado_at').eq('ticker', art.ticker).maybeSingle();
   const { data: operaciones } = await supabaseAdmin.from('operaciones').select('*').eq('ticker', art.ticker).order('fecha_entrada', { ascending: false });
   const { data: otrosArticulos } = await supabaseAdmin.from('articulos').select('slug, titulo, ticker, tipo, publicado_at').eq('ticker', art.ticker).neq('slug', art.slug).order('publicado_at', { ascending: false }).limit(5);
-  const { data: ultimosGlobales } = await supabaseAdmin.from('articulos').select('slug, titulo, ticker, tipo, publicado_at').neq('slug', art.slug).order('publicado_at', { ascending: false }).limit(8);
 
   const analisis = pagina?.datos || {};
   const grafico = pagina?.velas_grafico || {};
@@ -197,20 +196,6 @@ export default async function PaginaArticulo({ params }) {
                     <Link key={a.slug} href={`/articulos/${a.slug}`} style={{ color: '#f5f5f5', textDecoration: 'none', fontSize: '13px', lineHeight: 1.4 }}>
                       {a.titulo}
                       <div style={{ fontSize: '10px', color: '#707070', marginTop: '2px' }}>{a.tipo} · {fechaMadrid(a.publicado_at)}</div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {ultimosGlobales && ultimosGlobales.length > 0 && (
-              <div style={{ padding: '14px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: '#a0a0a0', marginBottom: '8px' }}>Últimas actualizaciones</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {ultimosGlobales.map((a) => (
-                    <Link key={a.slug} href={`/articulos/${a.slug}`} style={{ color: '#f5f5f5', textDecoration: 'none', fontSize: '12px', lineHeight: 1.4 }}>
-                      {a.titulo}
-                      <div style={{ fontSize: '10px', color: '#707070', marginTop: '2px' }}>{a.ticker} · {fechaCorta(a.publicado_at)}</div>
                     </Link>
                   ))}
                 </div>
