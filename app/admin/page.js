@@ -28,6 +28,9 @@ export default function AdminPage() {
   const [cronEstado, setCronEstado] = useState(null);
   const [cronEjecutando, setCronEjecutando] = useState(false);
 
+  const [backfillVelasEstado, setBackfillVelasEstado] = useState(null);
+  const [backfillVelasEjecutando, setBackfillVelasEjecutando] = useState(false);
+
   async function cargar() {
     setCargando(true); setError(null);
     try {
@@ -112,6 +115,26 @@ export default function AdminPage() {
     } catch (e) { setCronEstado({ mensaje: 'Error: ' + e.message }); } finally { setCronEjecutando(false); }
   }
 
+  async function ejecutarBackfillVelas() {
+    setBackfillVelasEjecutando(true);
+    setBackfillVelasEstado({ mensaje: 'Iniciando…' });
+    let totalOk = 0, totalErrores = 0;
+    try {
+      for (let offset = 0; offset < 90; offset += 10) {
+        setBackfillVelasEstado({ mensaje: `Procesando offset=${offset}…` });
+        const r = await fetch(`/api/admin/backfill-velas?limit=10&offset=${offset}`, { credentials: 'include' });
+        if (!r.ok) { setBackfillVelasEstado({ mensaje: `Error HTTP ${r.status}` }); break; }
+        const j = await r.json();
+        totalOk += j.ok || 0;
+        totalErrores += j.errores || 0;
+        setBackfillVelasEstado({ mensaje: `offset=${offset}: ${j.ok} ok, ${j.errores} errores` });
+        await new Promise((res) => setTimeout(res, 1500));
+      }
+      setBackfillVelasEstado({ mensaje: `Terminado. ${totalOk} ok, ${totalErrores} errores`, completado: true });
+      await cargar();
+    } catch (e) { setBackfillVelasEstado({ mensaje: 'Error: ' + e.message }); } finally { setBackfillVelasEjecutando(false); }
+  }
+
   const styleTabla = { width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: '#1a1a1a' };
   const styleTh = { textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #3a3a3a', color: '#a0a0a0', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', background: '#1a1a1a' };
   const styleTd = { padding: '8px 10px', borderBottom: '1px solid #2a2a2a', color: '#f5f5f5', fontSize: '13px' };
@@ -127,6 +150,26 @@ export default function AdminPage() {
         </div>
 
         {error && <div style={{ padding: '12px', background: '#7f1d1d', color: '#fecaca', borderRadius: '6px', marginBottom: '16px', fontSize: '13px' }}>{error}</div>}
+
+        {/* Backfill velas_grafico */}
+        <div style={{ marginBottom: '24px', padding: '16px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
+          <h2 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 12px' }}>Rellenar velas_grafico (una sola vez)</h2>
+          <p style={{ fontSize: '12px', color: '#a0a0a0', margin: '0 0 12px' }}>
+            Descarga 1 año de velas de Yahoo y rellena <code>velas_grafico</code> para las 84 empresas. Solo hay que ejecutarlo una vez. Después, el cron con descarga incremental funcionará.
+          </p>
+          <button
+            onClick={ejecutarBackfillVelas}
+            disabled={backfillVelasEjecutando}
+            style={{ padding: '8px 16px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: backfillVelasEjecutando ? 'wait' : 'pointer', opacity: backfillVelasEjecutando ? 0.6 : 1 }}
+          >
+            {backfillVelasEjecutando ? 'Ejecutando…' : 'Rellenar velas_grafico'}
+          </button>
+          {backfillVelasEstado && (
+            <div style={{ fontSize: '12px', color: '#a0a0a0', background: '#0a0a0a', padding: '10px 12px', borderRadius: '4px', border: '1px solid #2a2a2a', marginTop: '12px' }}>
+              {backfillVelasEstado.mensaje}
+            </div>
+          )}
+        </div>
 
         {/* Cron completo */}
         <div style={{ marginBottom: '24px', padding: '16px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
